@@ -43,15 +43,31 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 
 <style scoped>
 .qr-panel {
+  position: relative;
   width: 390px;
   flex: none;
   padding: 24px 24px 20px;
-  background: linear-gradient(165deg, rgba(255, 239, 213, 0.1), rgba(255, 239, 213, 0.03));
-  border: 1px solid rgba(201, 150, 60, 0.42);
-  border-radius: 3px;
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(2px);
+  border-radius: 20px;
+  background:
+    linear-gradient(155deg, rgba(255, 246, 228, 0.02) 0%, rgba(255, 239, 213, 0.004) 48%, rgba(255, 226, 180, 0.012) 100%);
+  border: 1px solid rgba(255, 238, 204, 0.22);
+  box-shadow:
+    0 14px 32px rgba(34, 5, 4, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(255, 220, 164, 0.08);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   text-align: center;
+}
+
+.qr-panel::before {
+  content: '';
+  position: absolute;
+  inset: 1px 1px auto 1px;
+  height: 42%;
+  border-radius: 19px 19px 50% 50% / 19px 19px 22px 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0));
+  pointer-events: none;
 }
 
 .qr-head {
@@ -80,17 +96,26 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 .qr-head b {
   display: block;
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 25px;
+  font-weight: 900;
   letter-spacing: 0.06em;
-  color: var(--gold-2);
+  color: #ffe8ae;
+  text-shadow:
+    0 1px 2px rgba(48, 6, 4, 0.9),
+    0 2px 12px rgba(36, 4, 3, 0.8),
+    0 0 18px rgba(255, 198, 90, 0.25);
 }
 
 .qr-head span {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   letter-spacing: 0.1em;
-  color: var(--muted);
+  color: #ffe1b4;
+  text-shadow:
+    0 1px 2px rgba(48, 6, 4, 0.9),
+    0 1px 8px rgba(36, 4, 3, 0.8);
 }
 
 .qr-box {
@@ -171,15 +196,24 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 
 .qr-foot strong {
   font-family: var(--serif);
-  font-size: 34px;
+  font-size: 36px;
+  font-weight: 900;
   line-height: 1;
-  color: var(--gold-2);
+  color: #ffdc86;
   font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 2px rgba(48, 6, 4, 0.9),
+    0 2px 12px rgba(36, 4, 3, 0.82),
+    0 0 18px rgba(255, 198, 90, 0.28);
 }
 
 .qr-foot span {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   letter-spacing: 0.08em;
-  color: var(--muted);
+  color: #fff0d4;
+  text-shadow:
+    0 1px 2px rgba(48, 6, 4, 0.9),
+    0 1px 8px rgba(36, 4, 3, 0.8);
 }
 </style>
