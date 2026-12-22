@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.cache/
+*.log
+.DS_Store
+.env
+.env.*
+!services/api/data/employees.example.json
+services/api/data/*.db
+services/api/data/*.db-*
+services/api/data/employees.json

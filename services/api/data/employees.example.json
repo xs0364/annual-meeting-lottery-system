@@ -1,0 +1,178 @@
+[
+  {
+    "id": "emp-001",
+    "cn": "示例员工01",
+    "en": "ALEX",
+    "dept": "行政部",
+    "group": "行政部",
+    "orgDept": "行政部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "ALEX"
+  },
+  {
+    "id": "emp-002",
+    "cn": "示例员工02",
+    "en": "BLAKE",
+    "dept": "财务部",
+    "group": "财务部",
+    "orgDept": "财务部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "BLAKE"
+  },
+  {
+    "id": "emp-003",
+    "cn": "示例员工03",
+    "en": "CASEY",
+    "dept": "运营部",
+    "group": "运营部",
+    "orgDept": "运营部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "CASEY"
+  },
+  {
+    "id": "emp-004",
+    "cn": "示例员工04",
+    "en": "DEVON",
+    "dept": "市场部",
+    "group": "市场部",
+    "orgDept": "市场部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "DEVON"
+  },
+  {
+    "id": "emp-005",
+    "cn": "示例员工05",
+    "en": "ELLIS",
+    "dept": "操作部",
+    "group": "操作部",
+    "orgDept": "操作部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "ELLIS"
+  },
+  {
+    "id": "emp-006",
+    "cn": "示例员工06",
+    "en": "FRANKIE",
+    "dept": "销售部",
+    "group": "销售部",
+    "orgDept": "销售部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "FRANKIE"
+  },
+  {
+    "id": "emp-007",
+    "cn": "示例员工07",
+    "en": "GRAY",
+    "dept": "技术部",
+    "group": "技术部",
+    "orgDept": "技术部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "GRAY"
+  },
+  {
+    "id": "emp-008",
+    "cn": "示例员工08",
+    "en": "HARPER",
+    "dept": "行政部",
+    "group": "行政部",
+    "orgDept": "行政部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "HARPER"
+  },
+  {
+    "id": "emp-009",
+    "cn": "示例员工09",
+    "en": "INDIGO",
+    "dept": "财务部",
+    "group": "财务部",
+    "orgDept": "财务部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "INDIGO"
+  },
+  {
+    "id": "emp-010",
+    "cn": "示例员工10",
+    "en": "JAMIE",
+    "dept": "运营部",
+    "group": "运营部",
+    "orgDept": "运营部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "JAMIE"
+  },
+  {
+    "id": "emp-011",
+    "cn": "示例员工11",
+    "en": "KAI",
+    "dept": "市场部",
+    "group": "市场部",
+    "orgDept": "市场部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "KAI"
+  },
+  {
+    "id": "emp-012",
+    "cn": "示例员工12",
+    "en": "LOGAN",
+    "dept": "操作部",
+    "group": "操作部",
+    "orgDept": "操作部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "LOGAN"
+  },
+  {
+    "id": "emp-013",
+    "cn": "示例员工13",
+    "en": "MORGAN",
+    "dept": "销售部",
+    "group": "销售部",
+    "orgDept": "销售部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "MORGAN"
+  },
+  {
+    "id": "emp-014",
+    "cn": "示例员工14",
+    "en": "NOEL",
+    "dept": "技术部",
+    "group": "技术部",
+    "orgDept": "技术部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "NOEL"
+  },
+  {
+    "id": "emp-015",
+    "cn": "示例员工15",
+    "en": "OAKLEY",
+    "dept": "行政部",
+    "group": "行政部",
+    "orgDept": "行政部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "OAKLEY"
+  },
+  {
+    "id": "emp-016",
+    "cn": "示例员工16",
+    "en": "PARKER",
+    "dept": "财务部",
+    "group": "财务部",
+    "orgDept": "财务部",
+    "office": "总部",
+    "title": "员工",
+    "lotteryName": "PARKER"
+  }
+]

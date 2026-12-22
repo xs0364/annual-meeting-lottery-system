@@ -1,0 +1,45 @@
+:root {
+  --ink: #241a14;
+  --ink-2: #4a382c;
+  --red: #c92a24;
+  --red-deep: #8f1713;
+  --red-black: #560e0b;
+  --gold: #d6a046;
+  --gold-2: #efd08f;
+  --paper: #f7efdf;
+  --muted: #d8bfa0;
+  --jade: #4e7a63;
+  --serif: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  --sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #080403;
+}
+
+body {
+  color: var(--paper);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--red-black);
+}
