@@ -4,7 +4,7 @@ import secrets
 import time
 
 from . import db
-from .config import AVATARS, EVENT_CODE, HOST_EMPLOYEE_IDS, HOST_NAMES, LOTTERY_EXCLUDED, PRIZES, lottery_name
+from .config import AVATARS, EVENT_CODE, HOST_EMPLOYEE_IDS, HOST_NAMES, LOTTERY_EXCLUDED, PRIZES, lottery_name, special_display_name
 from .hub import Hub
 from .sheep_scripts import SHEEP_SCRIPTS
 
@@ -31,7 +31,12 @@ def me_winner_payload(row: dict) -> dict:
         "item": item,
         "sub": FIRST_PRIZE_SUBS.get(item, ""),
         "participantId": row.get("participant_id"),
-        "lotteryName": row.get("lottery_name") or "",
+        # 特等奖：3 个字母的抽奖短名补上姓氏展示（其他奖项保持原短名）
+        "lotteryName": (
+            special_display_name(row.get("employee_id") or "", row.get("lottery_name") or "")
+            if key == "special"
+            else (row.get("lottery_name") or "")
+        ),
         "englishName": row.get("english_name") or "",
         "nickname": row.get("nickname") or "",
         "dept": row.get("dept") or "",
@@ -327,11 +332,18 @@ class LotteryService:
             if active and self.prize_key == "lucky"
             else len(self.eligible())
         )
+        current_winners = [public(p) for p in self.winners]
+        # 特等奖：3 个字母的抽奖短名补上姓氏展示，保证四种揭晓特效全部出现（其余奖项保持原短名）
+        if self.prize_key == "special":
+            for pub, raw in zip(current_winners, self.winners):
+                pub["lotteryName"] = special_display_name(
+                    raw.get("employee_id") or "", pub.get("lotteryName") or ""
+                )
         data = {
             "status": self.status,
             "prizeKey": self.prize_key,
             "prize": self._prize_public(PRIZE_MAP[self.prize_key]) if self.prize_key in PRIZE_MAP else None,
-            "currentWinners": [] if hide else [public(p) for p in self.winners],
+            "currentWinners": [] if hide else current_winners,
             "winners": all_winners,
             "prizes": prizes,
             "signedIn": db.count(self.event_code),

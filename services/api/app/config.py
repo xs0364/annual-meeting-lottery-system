@@ -101,6 +101,21 @@ LOTTERY_EXCLUDED = (
 )
 
 
+# 特等奖展示名补姓氏：抽奖短名只有 3 个字母时，可在特等奖环节补上姓氏拼音（按员工 ID 小写映射，
+# 例如 {"alex": "LI"} 显示为 "ALEX LI"），保证字母数 ≥ 4、四种揭晓特效全部出现。
+# 仅用于特等奖大屏揭晓、结算页和本人手机中奖页，不改签到名单、其他奖项或导出记录。
+SPECIAL_SURNAME_BY_EMPLOYEE: dict[str, str] = {}
+
+
+def special_display_name(employee_id: str, lottery: str) -> str:
+    """特等奖显示名：抽奖短名为 3 个字母时补上姓氏，如 ALEX -> ALEX LI；其他名字原样返回。"""
+    name = (lottery or "").strip()
+    if len(name) != 3:
+        return name
+    surname = SPECIAL_SURNAME_BY_EMPLOYEE.get((employee_id or "").strip().lower(), "")
+    return f"{name} {surname}" if surname else name
+
+
 def lottery_name(english_name: str) -> str:
     name = (english_name or "").strip()
     if name in LOTTERY_ALIASES:

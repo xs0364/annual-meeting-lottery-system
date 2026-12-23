@@ -9,6 +9,7 @@ import QrPanel from '../components/QrPanel.vue'
 import RaceTrack from '../components/RaceTrack.vue'
 import RankPanel from '../components/RankPanel.vue'
 import SheepAmbient from '../components/SheepAmbient.vue'
+import SheepDoor from '../components/SheepDoor.vue'
 import SigninWall from '../components/SigninWall.vue'
 import SpecialSettlement from '../components/SpecialSettlement.vue'
 import SheepIcon from '../components/SheepIcon.vue'
@@ -56,6 +57,30 @@ const celebration = ref<{
   prizeKey: string
 } | null>(null)
 const isFullscreen = ref(false)
+// 特等奖第 3、4 个字母之间的「2027 羊门」环节：LotteryLetters 触发 → SheepDoor 播放 → 回传 doorDone
+const doorActive = ref(false)
+const doorDone = ref(false)
+
+function onDoor() {
+  doorActive.value = true
+  doorDone.value = false
+}
+
+function onDoorDone() {
+  // 白场过渡开始：先让下层特等奖界面进入第 4 关待开始，羊门继续盖在上面淡出
+  doorDone.value = true
+}
+
+function onDoorGone() {
+  doorActive.value = false
+}
+
+watch(stage, (s) => {
+  if (s !== 'lottery') {
+    doorActive.value = false
+    doorDone.value = false
+  }
+})
 
 function syncFullscreen() {
   isFullscreen.value = !!document.fullscreenElement
@@ -306,6 +331,8 @@ onMounted(async () => {
     charge.value = null
     lastChargeDone.value = null
     cheerMsg.value = null
+    doorActive.value = false
+    doorDone.value = false
     window.clearTimeout(revealTimer)
     revealQueue.clear()
     revealKey = ''
@@ -496,6 +523,7 @@ onBeforeUnmount(() => {
           :charge-done-seq="chargeDoneSeq"
           :charge-done="lastChargeDone"
           :cheer="cheerMsg"
+          :door-done="doorDone"
           @finished="onLotteryFinished"
           @reveal="onReveal"
           @celebrate="onCelebrate"
@@ -505,6 +533,7 @@ onBeforeUnmount(() => {
           @charge="onChargeOpen"
           @letter="onLetter"
           @slam="onSlam"
+          @door="onDoor"
         />
       </main>
 
@@ -574,6 +603,8 @@ onBeforeUnmount(() => {
       </div>
 
       <HostBar :stage="stage" :race="race" :lottery="lottery" :charge="charge" />
+
+      <SheepDoor v-if="doorActive" @done="onDoorDone" @gone="onDoorGone" />
 
       <SpecialSettlement
         v-if="celebration && celebration.prizeKey === 'special' && celebration.winners[0]"

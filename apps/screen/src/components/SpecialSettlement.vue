@@ -16,8 +16,18 @@ defineEmits<{ (e: 'close'): void }>()
 const avatar = computed(
   () => props.avatars.find((a) => a.key === props.winner.avatarKey) || props.avatars[0],
 )
-const chars = computed(() => Array.from(props.winner.lotteryName || ''))
-const longName = computed(() => chars.value.length >= 9)
+// 特等奖 3 字母短名会补上姓氏（如 ALEX LI）：逐字弹出时保留姓名之间的小间隔，不把空格当成字母
+const chars = computed(() => {
+  const parts = (props.winner.lotteryName || '').trim().split(/\s+/).filter(Boolean)
+  const out: { ch: string; gap: boolean }[] = []
+  parts.forEach((part, pi) => {
+    Array.from(part).forEach((ch) => out.push({ ch, gap: false }))
+    if (pi < parts.length - 1) out.push({ ch: '', gap: true })
+  })
+  return out
+})
+const longName = computed(() => chars.value.filter((c) => !c.gap).length >= 9)
+const PRODUCT_IMG = '/media/pocket4_product.png'
 
 // 飘浮金屑（固定伪随机分布，避免每帧重排）
 const sparks = Array.from({ length: 22 }, (_, i) => {
@@ -64,8 +74,9 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
         <span
           v-for="(c, i) in chars"
           :key="i"
+          :class="{ gap: c.gap }"
           :style="{ animationDelay: `${0.38 + i * 0.06}s` }"
-          >{{ c }}</span
+          >{{ c.ch }}</span
         >
       </h2>
       <p class="s-meta">
@@ -86,6 +97,12 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
           <strong class="prize-name">{{ prizeName }}</strong>
           <span class="prize-note">全场唯一 · 羊年最高礼遇</span>
         </div>
+        <img
+          class="prize-product"
+          :src="PRODUCT_IMG"
+          alt="DJI Osmo Pocket 4"
+          onerror="this.style.display='none'"
+        />
       </div>
     </section>
 
@@ -363,6 +380,11 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
   animation: char-pop 0.55s cubic-bezier(0.2, 1.45, 0.35, 1) both;
 }
 
+.s-name span.gap {
+  width: 0.24em;
+  visibility: hidden;
+}
+
 @keyframes char-pop {
   from {
     opacity: 0;
@@ -455,6 +477,28 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
   font-size: 18px;
   letter-spacing: 0.18em;
   color: #f1d5aa;
+}
+
+/* 可选：大疆 Osmo Pocket 4 官方产品图（放入 apps/screen/public/media/pocket4_product.png 后显示，缺失自动隐藏） */
+.prize-product {
+  width: 176px;
+  height: 176px;
+  flex: none;
+  margin: -18px -12px -18px 10px;
+  object-fit: contain;
+  filter:
+    drop-shadow(0 14px 22px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 26px rgba(255, 214, 130, 0.4));
+  animation: prize-product-float 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes prize-product-float {
+  from {
+    transform: translateY(0) rotate(-2deg);
+  }
+  to {
+    transform: translateY(-8px) rotate(2deg);
+  }
 }
 
 .s-foot {

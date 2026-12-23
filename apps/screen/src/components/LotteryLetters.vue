@@ -18,6 +18,8 @@ const props = defineProps<{
   charge: ChargeState | null
   chargeDoneSeq: number
   chargeDone: ChargeDone | null
+  /** 第 3 个字母后「2027 羊门」环节（由 ScreenView 的 SheepDoor 呈现）播放完毕 */
+  doorDone?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -26,30 +28,34 @@ const emit = defineEmits<{
   (e: 'letter', payload: { letter: string; no: number; total: number }): void
   (e: 'slam'): void
   (e: 'reveal', winner: LotteryParticipant): void
+  (e: 'door'): void
 }>()
 
 // 特等奖新玩法（手机端不再参与蓄力，全部在大屏完成）：
 // 1) 第一字：假蓄力进度条自动上涨（≥20 秒）→ 砸出第 1 个字母
 // 2) 第二字：主持人点击钥匙旋转开锁、宝箱打开 → 亮出第 2 个字母
-// 3) 第三字：全员英文名 + 4 个示例域名从天而降落入福气洞 → 随机滚字亮出第 3 个字母
+// 3) 第三字：73 个员工英文名 + 4 个域名从天而降落入黄金洞 → 随机滚字亮出第 3 个字母
 // 4) 第四字：小羊背着字母高速乱窜，主持人 10 秒内点中则被抓后送过去归位；没点中则第 11 秒自动送过去
 // 名字不足 4 个字母时只播放对应数量的特效；完成最后一个特效后，再点击一次直接显示完整全名并公布中奖
-type Stage = 'charge' | 'key' | 'fall' | 'sheep' | 'awaitClick' | 'deliver' | 'done'
+type Stage = 'charge' | 'key' | 'fall' | 'door' | 'sheep' | 'awaitClick' | 'deliver' | 'sort' | 'done'
 type KeyState = 'idle' | 'turning' | 'unlocked' | 'opening' | 'done'
-type FallStage = 'raining' | 'drawing' | 'done'
-type SheepState = 'running' | 'caught' | 'delivering' | 'done'
+type FallStage = 'ready' | 'raining' | 'drawing' | 'done'
 
 const CHARGE_MS = 20500 // 假蓄力自动进行，至少 20 秒
 const DOMAINS = ['example.com', 'mail.example.com', 'hr.example.com', 'intranet.example.com']
+const FALL_NAMES_REPEAT = 2 // 福气洞素材：每个员工英文名 / 拼音各出现 2 次
+const FALL_DOMAINS_REPEAT = 3 // 福气洞素材：4 个公司域名各出现 3 次
+const FALL_SPREAD_MS = 10000 // 天降素材铺开的总时长，素材在时间上均匀错开，整体更从容
+const FALL_COL_LANES = 12 // 横向分道数：让同一时段的素材分散到全屏宽度，不扎堆
 const SHEEP_CATCH_MS = 10000 // 10 秒内可抓
 const SHEEP_AUTO_MS = 11000 // 第 11 秒自动送字母归位
 
 const rootEl = ref<HTMLElement | null>(null)
 const holeEl = ref<HTMLElement | null>(null)
-const sheepEl = ref<HTMLElement | null>(null)
 
 const name = computed(() => props.winner.lotteryName || '')
-const letters = computed(() => Array.from(name.value))
+// 特等奖 3 字母短名会补上姓氏（如 ALEX LI）：显示保留空格，字母槽/特效只按字母计算，不把空格算作一个字母
+const letters = computed(() => Array.from(name.value.replace(/\s+/g, '')))
 const effectCount = computed(() => Math.min(letters.value.length, 4))
 const sheepAvatar = computed(
   () => props.avatars.find((a) => a.key === 'fuxi') || props.avatars[0],
@@ -73,44 +79,219 @@ const fourthLetter = computed(() => {
   const idx = order.value[3]
   return idx === undefined ? '' : letters.value[idx] || ''
 })
-const slotCells = computed(() => {
-  const rc = revealedCount.value
-  if (!order.value.length || rc === 0) return []
-  const inds = order.value.slice(0, rc)
-  const mn = Math.min(...inds)
-  const mx = Math.max(...inds)
-  const out: { i: number; ch: string; on: boolean; target: boolean }[] = []
-  // 正在被送来的字母在正式落座前不显示任何目标虚线/高亮提示，保持悬念
-  for (let i = mn; i <= mx; i++) {
-    const on = revealedSet.value.has(i)
-    out.push({
-      i,
-      ch: on ? letters.value[i] || '' : '',
-      on,
-      target: false,
-    })
+
+/**
+ * 大屏画布 .canvas 固定 1920×1080 后用 transform: scale() 适配窗口，
+ * getBoundingClientRect() 拿到的是缩放后的视觉尺寸；而组件内所有绝对定位都用画布逻辑坐标。
+ * 所以计算尺寸和相对坐标时必须换算回逻辑坐标，否则窗口缩小显示时素材会挤在左侧/上方。
+ */
+function rootSize(root: HTMLElement | null): { W: number; H: number } {
+  return { W: root?.clientWidth || 1600, H: root?.clientHeight || 760 }
+}
+
+function rectInRoot(
+  el: HTMLElement,
+  root: HTMLElement,
+): { x: number; y: number; w: number; h: number } {
+  const rr = root.getBoundingClientRect()
+  const r = el.getBoundingClientRect()
+  const scale = rr.width > 0 && root.clientWidth > 0 ? rr.width / root.clientWidth : 1
+  return {
+    x: (r.left - rr.left) / scale,
+    y: (r.top - rr.top) / scale,
+    w: r.width / scale,
+    h: r.height / scale,
   }
-  return out
+}
+
+// ---------- 右侧字母篮与干扰字母 ----------
+// 中奖人的 N 个字母 + 3 个干扰字母（第二关新增小羊叼走 1 个、第四关两只干扰小羊各叼 1 个）
+// 全部掉进右侧篮子里用轻量 2D 物理堆叠摆放；之后由排序小羊全部取出来排序。
+type BasketItem = {
+  id: string // 中奖字母 w{位置下标}；干扰字母 d0 / d1 / d2
+  ch: string
+  isWinner: boolean
+  winnerIndex: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  r: number
+  inBasket: boolean
+}
+type RowItem = {
+  id: string
+  ch: string
+  isWinner: boolean
+  winnerIndex: number
+  rowIndex: number
+}
+
+const BASKET_W = 290
+const BASKET_H = 240
+const BASKET_PAD_L = 16
+const BASKET_PAD_T = 18
+const BASKET_FIELD_W = 258
+const BASKET_FIELD_H = 188
+const BASKET_TILE = 40
+const BASKET_R = 21
+
+const basketItems = ref<BasketItem[]>([])
+const decoyChars = ref<string[]>([])
+const placedItems = ref<RowItem[]>([])
+const litIds = ref<string[]>([])
+const leavingIds = ref<string[]>([])
+const sortSequence = ref<RowItem[]>([])
+
+const rowTotal = computed(() => letters.value.length + 3)
+// 名字里有空格（如 ALEX LI）时，中奖字母最终跃到中屏时在第二段开始前留一点间隔（不把空格当字母）
+const gapBeforeIndex = computed(() => {
+  const parts = (name.value || '').trim().split(/\s+/).filter(Boolean)
+  if (parts.length < 2) return -1
+  return Array.from(parts[0]).length
 })
 
-/** 计算某个字母正式揭晓后它在槽位里的中心坐标（root 内坐标），用于飞行落座目标，不在画面上提前提示 */
-function futureSlotCenter(pos: number): { x: number; y: number; w: number; h: number } {
+/** 3 个干扰字母：随机 A–Z，避开中奖人名字里已有的字母，且三者互不相同 */
+function initDecoyChars() {
+  const used = new Set(letters.value.map((c) => c.toUpperCase()))
+  const pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter((c) => !used.has(c))
+  decoyChars.value = shuffleList(pool).slice(0, 3)
+  while (decoyChars.value.length < 3) decoyChars.value.push('X')
+}
+
+/** 右侧篮子「投放口」中心坐标（root 内逻辑坐标）：四种特效/小羊都把字母送到这里掉进篮子 */
+function basketDropCenter(): { x: number; y: number } {
+  const root = rootEl.value
+  const { W, H } = rootSize(root)
+  return {
+    x: W - 24 - BASKET_W + BASKET_PAD_L + BASKET_FIELD_W / 2,
+    y: H - 30 - BASKET_H + 22,
+  }
+}
+
+/** 把字母从篮子上方丢进去，触发物理掉落与堆叠 */
+function addBasketLetter(def: { id: string; ch: string; isWinner: boolean; winnerIndex: number }) {
+  if (basketItems.value.some((it) => it.id === def.id)) return
+  const x = BASKET_R + 6 + Math.random() * Math.max(1, BASKET_FIELD_W - 2 * BASKET_R - 12)
+  basketItems.value.push({
+    ...def,
+    x,
+    y: -36 - Math.random() * 14,
+    vx: (Math.random() - 0.5) * 110,
+    vy: 40,
+    r: BASKET_R,
+    inBasket: true,
+  })
+  wakeBasket()
+}
+
+let basketRaf = 0
+let basketLastTs = 0
+
+function wakeBasket() {
+  if (basketRaf || unmounted) return
+  basketLastTs = 0
+  basketRaf = requestAnimationFrame(basketTick)
+}
+
+/** 轻量 2D 物理：重力 + 篮子四壁反弹 + 字母两两碰撞堆叠（不引入第三方依赖） */
+function basketTick(ts: number) {
+  basketRaf = 0
+  if (unmounted || disposed) return
+  const dt = Math.min(0.032, basketLastTs ? (ts - basketLastTs) / 1000 : 0.016)
+  basketLastTs = ts
+  const items = basketItems.value
+  const gravity = 1900
+  for (const it of items) {
+    if (!it.inBasket) continue
+    it.vy += gravity * dt
+    it.x += it.vx * dt
+    it.y += it.vy * dt
+    if (it.x < it.r) {
+      it.x = it.r
+      it.vx = Math.abs(it.vx) * 0.35
+    } else if (it.x > BASKET_FIELD_W - it.r) {
+      it.x = BASKET_FIELD_W - it.r
+      it.vx = -Math.abs(it.vx) * 0.35
+    }
+    const floor = BASKET_FIELD_H - it.r
+    if (it.y > floor) {
+      it.y = floor
+      if (it.vy > 0) it.vy = -it.vy * 0.22
+      it.vx *= 0.82
+      if (Math.abs(it.vy) < 35) it.vy = 0
+    }
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < items.length; i++) {
+      const a = items[i]
+      if (!a.inBasket) continue
+      for (let j = i + 1; j < items.length; j++) {
+        const b = items[j]
+        if (!b.inBasket) continue
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let d = Math.hypot(dx, dy)
+        const minD = a.r + b.r
+        if (d >= minD) continue
+        if (d < 0.001) {
+          dx = Math.random() - 0.5
+          dy = -1
+          d = Math.hypot(dx, dy)
+        }
+        const nx = dx / d
+        const ny = dy / d
+        const overlap = minD - d
+        a.x -= nx * overlap * 0.5
+        a.y -= ny * overlap * 0.5
+        b.x += nx * overlap * 0.5
+        b.y += ny * overlap * 0.5
+        const rvx = b.vx - a.vx
+        const rvy = b.vy - a.vy
+        const vn = rvx * nx + rvy * ny
+        if (vn < 0) {
+          const imp = (-(1 + 0.18) * vn) / 2
+          a.vx -= imp * nx
+          a.vy -= imp * ny
+          b.vx += imp * nx
+          b.vy += imp * ny
+        }
+      }
+    }
+  }
+  let active = false
+  for (const it of items) {
+    if (!it.inBasket) continue
+    it.x = Math.max(it.r, Math.min(BASKET_FIELD_W - it.r, it.x))
+    const floor = BASKET_FIELD_H - it.r
+    if (it.y > floor) it.y = floor
+    // 只要有明显速度就继续模拟；堆叠静止（速度很小）时停掉 rAF，避免一直空转抖动
+    if (Math.abs(it.vy) > 45 || Math.abs(it.vx) > 45) active = true
+  }
+  if (active) basketRaf = requestAnimationFrame(basketTick)
+  else basketLastTs = 0
+}
+
+/** 顶部排序槽位中心坐标（按本场总字母数 N+3 排一行；空槽位不显示） */
+function slotCenter(pos: number, total = rowTotal.value): { x: number; y: number; w: number; h: number } {
   const root = rootEl.value
   const W = root?.clientWidth || 1600
-  const inds = [...order.value.slice(0, revealedCount.value)]
-  if (!inds.includes(pos)) inds.push(pos)
-  const mn = Math.min(...inds)
-  const mx = Math.max(...inds)
-  const n = Math.max(1, mx - mn + 1)
+  const n = Math.max(1, total)
   const many = n > 6
   const w = many ? 66 : 84
   const h = many ? 76 : 92
   const gap = many ? 8 : 12
-  const total = n * w + (n - 1) * gap
-  const left = W / 2 - total / 2
-  const idx = Math.max(0, Math.min(n - 1, pos - mn))
-  return { x: left + idx * (w + gap) + w / 2, y: 70 + h / 2, w, h }
+  const sum = n * w + (n - 1) * gap
+  const left = W / 2 - sum / 2
+  return { x: left + pos * (w + gap) + w / 2, y: 70 + h / 2, w, h }
 }
+
+/** 右侧字母篮可见阶段：字母收集全程显示；排序排完后（点亮 / 跃字阶段）隐藏 */
+const basketVisible = computed(() => {
+  if (stage.value === 'done' || stage.value === 'door') return false
+  if (stage.value === 'sort' && (sortPhase.value === 'lighting' || sortPhase.value === 'leaping')) return false
+  return true
+})
 
 function shuffleOrder() {
   const arr = letters.value.map((_, i) => i)
@@ -202,6 +383,18 @@ let keyTargetTileId = -1
 let keyMaxEnd = 0
 let keyRevealedGuard = false
 
+// 第二关新增：另一只小羊同时在场，从字母堆里叼走一个干扰字母放进字母篮
+const keyDecoySheepVisible = ref(false)
+const keyDecoySheepEl = ref<HTMLElement | null>(null)
+const keyDecoySheepState = ref<'searching' | 'carrying' | 'dropped'>('searching')
+const keyDecoyPickedId = ref(-1)
+const keyDecoyCh = ref('')
+const keyDecoyLine = ref('')
+let keyDecoySheepX = 0
+let keyDecoySheepY = 0
+const KEY_DECOY_W = 170
+const KEY_DECOY_H = 150
+
 // 四个字母已揭晓后：名字超过 4 个字母时，点「开始揭晓」，剩余字母由小羊随机从屏幕四个方向送来
 const DELIVER_SHEEP_W = 170
 const DELIVER_SHEEP_H = 150
@@ -228,7 +421,7 @@ let deliverSheepY = 0
 // 效果 3：天降黄金洞
 type FallKind = 'name' | 'pinyin' | 'domain'
 type FallItem = { text: string; kind: FallKind }
-const fallStage = ref<FallStage>('raining')
+const fallStage = ref<FallStage>('ready')
 const fallTexts = ref<FallItem[]>([])
 const fallRoll = ref('')
 const fallTarget = ref('')
@@ -239,7 +432,10 @@ const employees = ref<{ en: string; pinyin: string }[]>([])
 let fallRevealTimer = 0
 let rollTimer = 0
 
-// 效果 4：小羊背字
+// 效果 4：三只小羊背字母高速乱窜（1 只背中奖人的第 4 个字母 + 2 只背干扰字母；背上的字母抓住后才显示）
+const CHASE_CATCH_MS = 15000 // 15 秒内主持人需抓完三只；否则剩余小羊自动把字母送回右侧篮子
+const CHASE_SHEEP_W = 190
+const CHASE_SHEEP_H = 150
 const SHEEP_TAUNTS = [
   '来抓我呀～',
   '略略略～',
@@ -249,32 +445,45 @@ const SHEEP_TAUNTS = [
   '追我呀，追到就给你！',
 ]
 const SHEEP_PANIC_LINES = ['咩啊！别碰我——！', '哇！差点被摸到！', '溜了溜了！', '你别过来啊！']
-const sheepTaunt = ref('')
-let tauntTimer = 0
-let panicTauntUntil = 0
-const sheepState = ref<SheepState>('running')
-const sheepPanicked = ref(false)
-let sheepPanicTimer = 0
-let sheepPanicUntil = 0
+type ChaseSheep = {
+  key: number
+  id: string
+  ch: string
+  isWinner: boolean
+  winnerIndex: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  rot: number
+  nextTurn: number
+  panicUntil: number
+  hovered: boolean
+  state: 'running' | 'caught' | 'waiting' | 'delivering' | 'done'
+  showLetter: boolean
+  panic: boolean
+  bubble: string
+  bubbleUntil: number
+}
+const sheepPhase = ref<'ready' | 'chasing'>('ready')
+const chaseSheep = ref<ChaseSheep[]>([])
+const chaseSheepEls = new Map<number, HTMLElement>()
+const sheepRemaining = ref(15)
+const sheepHint = ref('')
+const sheepCaughtCount = computed(
+  () => chaseSheep.value.filter((s) => s.state === 'caught' || s.state === 'delivering' || s.state === 'done').length,
+)
+let chaseRaf = 0
+let chaseHudTimer = 0
+let chaseTauntTimer = 0
+let chaseStartAt = 0
+let chaseLastTs = 0
+let chaseEnding = false
+let chaseFinished = false
+let chaseDeliveredCount = 0
 let pointerX = 0
 let pointerY = 0
 let pointerInside = false
-let sheepHovered = false
-const sheepRemaining = ref(10)
-const sheepHint = ref('')
-let sheepX = 0
-let sheepY = 0
-let sheepVX = 0
-let sheepVY = 0
-let sheepRot = 0
-let sheepAngle = 0
-let sheepNextTurn = 0
-let sheepStartAt = 0
-let sheepLast = 0
-let deliveryDone = false
-let sheepNaturalW = 190
-let sheepNaturalH = 150
-let sheepAutoQueued = false
 
 let disposed = false
 let finished = false
@@ -282,8 +491,6 @@ let revealEmitted = false
 let unmounted = false
 let chargeRaf = 0
 let chargeTimer = 0
-let sheepRaf = 0
-let sheepHudTimer = 0
 let chargeStart = 0
 let shakeTimer = 0
 let slamTimer = 0
@@ -303,15 +510,17 @@ function clearTimers() {
   window.clearInterval(rollTimer)
   window.clearTimeout(rollTimer)
   window.clearInterval(chargeTimer)
-  window.clearInterval(sheepHudTimer)
-  window.clearInterval(tauntTimer)
+  window.clearInterval(chaseHudTimer)
+  window.clearInterval(chaseTauntTimer)
+  cancelAnimationFrame(chaseRaf)
+  cancelAnimationFrame(basketRaf)
   chargeTimer = 0
-  sheepHudTimer = 0
-  tauntTimer = 0
+  chaseHudTimer = 0
+  chaseTauntTimer = 0
+  chaseRaf = 0
+  basketRaf = 0
   window.clearTimeout(fallRevealTimer)
   fallRevealTimer = 0
-  window.clearTimeout(sheepPanicTimer)
-  sheepPanicTimer = 0
   rollTimer = 0
 }
 
@@ -332,6 +541,10 @@ function slamStep(step: number, afterMs = 1500) {
   const pos = order.value[step]
   const ch = pos === undefined ? '' : letters.value[pos] || ''
   revealedCount.value = Math.max(revealedCount.value, step + 1)
+  // 中奖字母掉进右侧字母篮（物理堆叠摆放）
+  if (pos !== undefined) {
+    addBasketLetter({ id: `w${pos}`, ch, isWinner: true, winnerIndex: pos })
+  }
   slamLetterText.value = ch
   slamKey.value += 1
   slamVisible.value = true
@@ -364,8 +577,8 @@ function afterLetterRevealed() {
   if (unmounted || disposed || stage.value === 'done') return
   if (revealedCount.value >= effectCount.value || revealedCount.value >= letters.value.length) {
     if (revealedCount.value >= letters.value.length) {
-      // 四个字母已经全部揭晓（4 个字母的名字，或更短的名字）：直接揭晓完整名字，不用再点击
-      revealFull()
+      // 字母已经全部揭晓（如正好 4 个字母的名字）：不再直接揭晓，先请排序小羊出场把乱放的字母排好
+      enterSortReady()
     } else {
       // 名字超过 4 个字母：等待主持人点击「开始揭晓」
       stage.value = 'awaitClick'
@@ -385,8 +598,23 @@ function startNextEffect() {
   if (idx === 0) startCharge()
   else if (idx === 1) startKey()
   else if (idx === 2) startFall()
+  // 第 3 个字母揭晓后、第 4 个字母（抓小羊）前：先过 2027 羊门（敲门 → 开门白晕 → 大疆宣传片），播放完再进第 4 关
+  else if (idx === 3) startDoor()
   else startSheep()
 }
+
+function startDoor() {
+  if (unmounted || disposed || stage.value === 'done') return
+  stage.value = 'door'
+  emit('door')
+}
+
+watch(
+  () => props.doorDone,
+  (d) => {
+    if (d && stage.value === 'door') startSheep()
+  },
+)
 
 // ---------- 效果 1：假蓄力（自动，≥20 秒） ----------
 function startCharge() {
@@ -441,6 +669,11 @@ function startKey() {
   keySheepLine.value = ''
   keyTargetTileId = -1
   keyRevealedGuard = false
+  keyDecoySheepVisible.value = false
+  keyDecoySheepState.value = 'searching'
+  keyDecoyPickedId.value = -1
+  keyDecoyCh.value = ''
+  keyDecoyLine.value = ''
 }
 
 function turnKey() {
@@ -478,16 +711,15 @@ function startKeyBurst() {
   if (unmounted || disposed || stage.value !== 'key') return
   const root = rootEl.value
   if (!root) return
-  const br = root.getBoundingClientRect()
-  const W = br.width || 1600
-  const H = br.height || 760
+  // 用画布逻辑尺寸，保证炸开的英文名和字母碎片铺满整屏宽度（窗口缩放时不会挤在左侧）
+  const { W, H } = rootSize(root)
   let boxX = W / 2
   let boxY = H * 0.36
   const boxEl = root.querySelector<HTMLElement>('.lucky-box')
   if (boxEl) {
-    const b = boxEl.getBoundingClientRect()
-    boxX = b.left - br.left + b.width / 2
-    boxY = b.top - br.top + 92
+    const b = rectInRoot(boxEl, root)
+    boxX = b.x + b.w / 2
+    boxY = b.y + 92
   }
   const texts = shuffleList(buildKeyNames())
   const nameCount = texts.length
@@ -713,14 +945,97 @@ function keyHopDuration(fromX: number, fromY: number, toX: number, toY: number) 
   return Math.round(Math.max(400, Math.min(860, d * 0.62)))
 }
 
-/** 小羊在字母堆里翻找：先闻一个错的，再叼起中奖者的字母，小跑补进槽位 */
+function hopKeyDecoySheep(toX: number, toY: number, dur: number, onDone?: () => void) {
+  const el = keyDecoySheepEl.value
+  const fromX = keyDecoySheepX
+  const fromY = keyDecoySheepY
+  keyDecoySheepX = toX
+  keyDecoySheepY = toY
+  if (!el) {
+    onDone?.()
+    return
+  }
+  const dist = Math.hypot(toX - fromX, toY - fromY)
+  const midX = (fromX + toX) / 2
+  const midY = Math.min(fromY, toY) - Math.min(92, 26 + dist * 0.08)
+  const finalT = `translate3d(${toX}px, ${toY}px, 0)`
+  const anim = el.animate(
+    [
+      { transform: `translate3d(${fromX}px, ${fromY}px, 0) rotate(0deg)` },
+      { transform: `translate3d(${midX}px, ${midY}px, 0) rotate(${toX >= fromX ? -6 : 6}deg)`, offset: 0.5 },
+      { transform: finalT },
+    ],
+    { duration: dur, easing: 'cubic-bezier(0.32, 0.02, 0.28, 1)', fill: 'both' },
+  )
+  let done = false
+  const settle = () => {
+    if (done) return
+    done = true
+    anim.cancel()
+    el.style.transform = finalT
+    onDone?.()
+  }
+  anim.onfinish = settle
+  later(settle, dur + 150)
+}
+
+/** 第二关新增小羊：和找中奖字母的小羊同时在场，叼走字母堆里的一个干扰字母放进右侧字母篮 */
+function startKeyDecoySheep(pick: KeyTile | null, W: number, H: number) {
+  if (!pick) return
+  const fromLeft = keySheepX > W / 2
+  keyDecoySheepX = fromLeft ? -40 : W - KEY_DECOY_W + 40
+  keyDecoySheepY = H - KEY_DECOY_H - 96
+  keyDecoySheepState.value = 'searching'
+  keyDecoyPickedId.value = -1
+  keyDecoyCh.value = ''
+  keyDecoyLine.value = '咦？那边有个字母，我去看看～'
+  keyDecoySheepVisible.value = true
+  nextTick(() => {
+    if (unmounted || stage.value !== 'key') return
+    const el = keyDecoySheepEl.value
+    if (el) el.style.transform = `translate3d(${keyDecoySheepX}px, ${keyDecoySheepY}px, 0)`
+    later(() => {
+      if (stage.value !== 'key') return
+      const tx = pick.x + pick.size / 2 - KEY_DECOY_W / 2
+      const ty = pick.y + pick.size / 2 - KEY_DECOY_H * 0.58
+      keyDecoyLine.value = '咦，这个字母没人要？我叼走咯～'
+      const dur = keyHopDuration(keyDecoySheepX, keyDecoySheepY, tx, ty)
+      hopKeyDecoySheep(tx, ty, dur, () => {
+        if (stage.value !== 'key') return
+        keyDecoyPickedId.value = pick.id
+        keyDecoyCh.value = pick.ch
+        keyDecoySheepState.value = 'carrying'
+        keyDecoyLine.value = '嘿咻嘿咻，送去篮子～'
+        tick()
+        later(() => {
+          if (stage.value !== 'key') return
+          const c = basketDropCenter()
+          const destX = c.x - KEY_DECOY_W / 2
+          const destY = c.y - 28
+          const d2 = keyHopDuration(keyDecoySheepX, keyDecoySheepY, destX, destY)
+          hopKeyDecoySheep(destX, destY, d2, () => {
+            if (stage.value !== 'key') return
+            addBasketLetter({ id: 'd0', ch: pick.ch, isWinner: false, winnerIndex: -1 })
+            keyDecoyCh.value = ''
+            keyDecoySheepState.value = 'dropped'
+            keyDecoyLine.value = '放进篮子啦！'
+            chime()
+            later(() => {
+              if (stage.value === 'key') keyDecoySheepVisible.value = false
+            }, 900)
+          })
+        }, 280)
+      })
+    }, 500)
+  })
+}
+
+/** 小羊在字母堆里翻找：先闻一个错的，再叼起中奖者的字母，送进右侧字母篮 */
 function startKeySheepSearch() {
   if (unmounted || disposed || stage.value !== 'key') return
   const root = rootEl.value
   if (!root) return
-  const br = root.getBoundingClientRect()
-  const W = br.width || 1600
-  const H = br.height || 760
+  const { W, H } = rootSize(root)
   let targetTile = keyTiles.value.find((t) => t.id === keyTargetTileId)
   if (!targetTile) targetTile = keyTiles.value.find((t) => t.ch === secondLetter.value)
   if (!targetTile) {
@@ -730,6 +1045,9 @@ function startKeySheepSearch() {
   }
   const target: KeyTile = targetTile
   if (keyTargetTileId < 0) keyTargetTileId = target.id
+  // 预先选好另一只小羊要叼走的干扰字母（字母堆里本来就有，且不是中奖字母）
+  const sparePool = keyTiles.value.filter((t) => t.id !== target.id && t.ch !== target.ch)
+  const decoyPick = sparePool.length ? sparePool[Math.floor(Math.random() * sparePool.length)] : null
   const fromLeft = Math.random() < 0.5
   keySheepX = fromLeft ? -40 : W - KEY_SHEEP_W + 40
   keySheepY = H - KEY_SHEEP_H - 44
@@ -742,8 +1060,12 @@ function startKeySheepSearch() {
     if (unmounted || stage.value !== 'key') return
     const el = keySheepEl.value
     if (el) el.style.transform = `translate3d(${keySheepX}px, ${keySheepY}px, 0)`
+    // 第二只小羊同时出场，叼走一个干扰字母放进篮子
+    startKeyDecoySheep(decoyPick, W, H)
     const decoyPool = shuffleList(
-      keyTiles.value.filter((t) => t.id !== target.id && t.ch !== target.ch),
+      keyTiles.value.filter(
+        (t) => t.id !== target.id && t.id !== decoyPick?.id && t.ch !== target.ch,
+      ),
     )
     // 多找 3~5 秒：先翻 4 个错误字母，每个都小跳过去看看、再嗅一会儿（下方用时间兜底）
     const decoys = decoyPool.slice(0, Math.min(4, decoyPool.length))
@@ -786,15 +1108,11 @@ function startKeySheepSearch() {
         tick()
         later(() => {
           if (stage.value !== 'key') return
-          const pos = order.value[1]
-          let destX = W / 2 - KEY_SHEEP_W / 2
-          let destY = 16
-          if (pos !== undefined) {
-            const c = futureSlotCenter(pos)
-            destX = c.x - KEY_SHEEP_W / 2
-            destY = c.y - 28
-          }
-          keySheepLine.value = '补到你的名字里去～'
+          // 第 2 个中奖字母送进右侧字母篮
+          const c = basketDropCenter()
+          const destX = c.x - KEY_SHEEP_W / 2
+          const destY = c.y - 28
+          keySheepLine.value = '叼进字母篮里去～'
           const d2 = keyHopDuration(keySheepX, keySheepY, destX, destY)
           hopKeySheep(destX, destY, d2, () => {
             if (stage.value !== 'key') return
@@ -813,11 +1131,14 @@ function revealSecondBySheep() {
   const pos = order.value[1]
   const ch = pos === undefined ? '' : letters.value[pos] || ''
   revealedCount.value = Math.max(revealedCount.value, 2)
+  if (pos !== undefined) {
+    addBasketLetter({ id: `w${pos}`, ch, isWinner: true, winnerIndex: pos })
+  }
   freshIndex.value = pos ?? -1
   softFresh.value = true
   keyCarryCh.value = ''
   keySheepState.value = 'placed'
-  keySheepLine.value = '放好啦！'
+  keySheepLine.value = '放进篮子啦！'
   chime()
   emit('letter', { letter: ch, no: 2, total: letters.value.length })
   emit('slam')
@@ -881,19 +1202,31 @@ function setFallRef(i: number, el: unknown) {
 
 function startFall() {
   stage.value = 'fall'
-  fallStage.value = 'raining'
+  // 先停在「待开始」画面：主持人点按钮（或按空格 / 回车 / 翻页笔下一页）后才开始天降素材
+  fallStage.value = 'ready'
   fallRoll.value = ''
   fallTarget.value = ''
   dropPhase.value = ''
   softFresh.value = false
   fallEls.clear()
-  // 天降素材：全员英文名 + 全员中文名拼音 + 4 个示例域名
+  // 天降素材：员工英文名 ×2 + 中文名拼音 ×2 + 4 个公司域名 ×3 = 304 条（重复出现让天降过程更长更饱满）
+  const repeat = (items: FallItem[], times: number): FallItem[] =>
+    Array.from({ length: times }, () => items).flat()
   let list: FallItem[] = []
   if (employees.value.length) {
     list = [
-      ...employees.value.map((e) => ({ text: e.en, kind: 'name' as FallKind })),
-      ...employees.value.map((e) => ({ text: e.pinyin || e.en, kind: 'pinyin' as FallKind })),
-      ...DOMAINS.map((d) => ({ text: d, kind: 'domain' as FallKind })),
+      ...repeat(
+        employees.value.map((e) => ({ text: e.en, kind: 'name' as FallKind })),
+        FALL_NAMES_REPEAT,
+      ),
+      ...repeat(
+        employees.value.map((e) => ({ text: e.pinyin || e.en, kind: 'pinyin' as FallKind })),
+        FALL_NAMES_REPEAT,
+      ),
+      ...repeat(
+        DOMAINS.map((d) => ({ text: d, kind: 'domain' as FallKind })),
+        FALL_DOMAINS_REPEAT,
+      ),
     ]
   } else {
     const names = props.poolNames.length
@@ -902,40 +1235,72 @@ function startFall() {
         ? [props.winner.englishName]
         : []
     list = [
-      ...names.map((n) => ({ text: n, kind: 'name' as FallKind })),
-      ...DOMAINS.map((d) => ({ text: d, kind: 'domain' as FallKind })),
+      ...repeat(
+        names.map((n) => ({ text: n, kind: 'name' as FallKind })),
+        FALL_NAMES_REPEAT,
+      ),
+      ...repeat(
+        DOMAINS.map((d) => ({ text: d, kind: 'domain' as FallKind })),
+        FALL_DOMAINS_REPEAT,
+      ),
     ]
   }
   fallTexts.value = shuffleList(list)
+}
+
+function beginFallRain() {
+  if (unmounted || disposed || stage.value !== 'fall' || fallStage.value !== 'ready') return
+  fallStage.value = 'raining'
+  tick()
   nextTick(() => {
     if (unmounted) return
     runFallAnimations()
   })
 }
 
+/** 第 3 / 4 关「待开始」画面：空格 / 回车 / 翻页笔下一页 也能触发开始 */
+function onGateKey(e: KeyboardEvent) {
+  if (e.repeat) return
+  if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'PageDown') return
+  if (stage.value === 'fall' && fallStage.value === 'ready') {
+    e.preventDefault()
+    beginFallRain()
+  } else if (stage.value === 'sheep' && sheepPhase.value === 'ready') {
+    e.preventDefault()
+    beginSheepChase()
+  } else if (stage.value === 'sort' && !sortStarted.value) {
+    e.preventDefault()
+    beginSorting()
+  }
+}
+
 function runFallAnimations() {
   const root = rootEl.value
   if (!root) return
-  const br = root.getBoundingClientRect()
-  const W = br.width || root.clientWidth || 1600
-  const H = br.height || root.clientHeight || 760
+  // 用画布逻辑尺寸，让天降素材铺满整屏宽度（窗口缩放时不会挤在左侧）
+  const { W, H } = rootSize(root)
   let holeX = W / 2
   let holeY = H * 0.2
   if (holeEl.value) {
-    const hr = holeEl.value.getBoundingClientRect()
+    const hr = rectInRoot(holeEl.value, root)
     // 吸入口中心 = 漏斗上口椭圆中心（viewBox 中 cy=165 / 420）
-    holeX = hr.left - br.left + hr.width / 2
-    holeY = hr.top - br.top + hr.height * (165 / 420)
+    holeX = hr.x + hr.w / 2
+    holeY = hr.y + hr.h * (165 / 420)
   }
   let maxEnd = 0
+  const total = Math.max(1, fallTexts.value.length)
+  // 横向分道：每 FALL_COL_LANES 条素材恰好各占一道（顺序随机），避免同一时刻扎堆在同一片区域
+  const lanes = shuffleList(Array.from({ length: FALL_COL_LANES }, (_, k) => k))
   fallTexts.value.forEach((item, i) => {
     const el = fallEls.get(i)
     if (!el) return
     const isDomain = item.kind === 'domain'
     const isPinyin = item.kind === 'pinyin'
     const iw = el.offsetWidth || 160
-    const startX = 16 + Math.random() * Math.max(20, W - iw - 32)
-    const delay = Math.random() * 3000
+    const laneFrac = (lanes[i % FALL_COL_LANES] + 0.15 + Math.random() * 0.7) / FALL_COL_LANES
+    const startX = 16 + laneFrac * Math.max(20, W - iw - 32)
+    // 时间分层：把整个天降过程均分成 total 段，每条素材落在自己那一段里随机起飞，整体铺满 FALL_SPREAD_MS
+    const delay = ((i + Math.random()) / total) * FALL_SPREAD_MS
     const dur = 3100 + Math.random() * 1300
     const rot = (Math.random() - 0.5) * 44
     // 被福气洞缓缓吸进去的柔和螺旋轨迹
@@ -1051,12 +1416,12 @@ function flyThirdLetterToSlot() {
     finish()
     return
   }
-  const rr = root.getBoundingClientRect()
-  const a = rollEl.getBoundingClientRect()
-  const c = futureSlotCenter(pos)
-  const dx = rr.left + (root.clientLeft || 0) + c.x - (a.left + a.width / 2)
-  const dy = rr.top + (root.clientTop || 0) + c.y - (a.top + a.height / 2)
-  const scale = Math.max(0.36, c.h / a.height)
+  const a = rectInRoot(rollEl, root)
+  // 第 3 个字母从出字口飞进右侧字母篮（全部按画布逻辑坐标计算）
+  const c = basketDropCenter()
+  const dx = c.x - (a.x + a.w / 2)
+  const dy = c.y - (a.y + a.h / 2)
+  const scale = Math.max(0.3, Math.min(0.6, BASKET_TILE / a.h))
   const anim = rollEl.animate(
     [
       { transform: 'translate3d(0,0,0) scale(1)', opacity: 1, filter: 'brightness(1)' },
@@ -1090,6 +1455,10 @@ function gentleRevealStep(step: number, afterMs = 1600) {
   const pos = order.value[step]
   const ch = pos === undefined ? '' : letters.value[pos] || ''
   revealedCount.value = Math.max(revealedCount.value, step + 1)
+  // 中奖字母掉进右侧字母篮（物理堆叠摆放）
+  if (pos !== undefined) {
+    addBasketLetter({ id: `w${pos}`, ch, isWinner: true, winnerIndex: pos })
+  }
   freshIndex.value = pos ?? -1
   chime()
   emit('letter', { letter: ch, no: step + 1, total: letters.value.length })
@@ -1100,219 +1469,284 @@ function gentleRevealStep(step: number, afterMs = 1600) {
   }, afterMs)
 }
 
-// ---------- 效果 4：小羊背字母高速乱窜 ----------
-function setSheepTransform() {
-  const el = sheepEl.value
-  if (!el) return
-  el.style.transform = `translate3d(${sheepX.toFixed(1)}px, ${sheepY.toFixed(1)}px, 0) rotate(${sheepRot.toFixed(1)}deg)`
+// ---------- 效果 4：三只小羊背字母高速乱窜（背上的字母抓住后才显示；15 秒内抓完，否则自动送回篮子） ----------
+function setChaseSheepRef(key: number, el: unknown) {
+  if (el instanceof HTMLElement) chaseSheepEls.set(key, el)
+  else chaseSheepEls.delete(key)
 }
 
-function sheepBounds() {
+function setChaseSheepTransform(s: ChaseSheep) {
+  const el = chaseSheepEls.get(s.key)
+  if (!el) return
+  el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) rotate(${s.rot.toFixed(1)}deg)`
+}
+
+function chaseBounds() {
   const root = rootEl.value
-  const W = root?.clientWidth || 1600
-  const H = root?.clientHeight || 760
+  const { W, H } = rootSize(root)
   return {
     minX: 40,
-    maxX: Math.max(80, W - sheepNaturalW - 40),
+    maxX: Math.max(80, W - CHASE_SHEEP_W - 40),
     minY: 108,
-    maxY: Math.max(140, H - sheepNaturalH - 56),
+    maxY: Math.max(150, H - CHASE_SHEEP_H - 56),
   }
 }
 
-function finishSheepDelivery(el: HTMLElement | null) {
-  if (deliveryDone || stage.value !== 'sheep') return
-  deliveryDone = true
-  if (el) {
-    el.getAnimations().forEach((a) => a.cancel())
-    el.style.opacity = '0'
-  }
-  sheepState.value = 'done'
-  slamStep(3, 1500)
-}
-
-function pickSheepVelocity(now: number) {
+function pickChaseVelocity(s: ChaseSheep, now: number) {
   const speed = 680 + Math.random() * 420 // 很快的速度随机乱窜
-  sheepAngle = Math.random() * Math.PI * 2
-  sheepVX = Math.cos(sheepAngle) * speed
-  sheepVY = Math.sin(sheepAngle) * speed * 0.72
-  sheepNextTurn = now + 430 + Math.random() * 460
+  const ang = Math.random() * Math.PI * 2
+  s.vx = Math.cos(ang) * speed
+  s.vy = Math.sin(ang) * speed * 0.72
+  s.nextTurn = now + 430 + Math.random() * 460
 }
 
 function onPointerMove(e: MouseEvent) {
-  if (stage.value !== 'sheep' || sheepState.value !== 'running') return
+  if (stage.value !== 'sheep' || sheepPhase.value !== 'chasing') return
   const root = rootEl.value
   if (!root) return
   const rr = root.getBoundingClientRect()
-  pointerX = e.clientX - rr.left
-  pointerY = e.clientY - rr.top
+  // 鼠标是窗口坐标，小羊位置是画布逻辑坐标；画布被缩放时要换算回逻辑坐标才能正确判断悬停
+  const scale = rr.width > 0 && root.clientWidth > 0 ? rr.width / root.clientWidth : 1
+  pointerX = (e.clientX - rr.left) / scale
+  pointerY = (e.clientY - rr.top) / scale
   pointerInside = true
 }
 
 function onPointerLeave() {
   pointerInside = false
-  sheepHovered = false
+  for (const s of chaseSheep.value) s.hovered = false
 }
 
-/** 鼠标碰到羊但没点中：羊受惊，朝远离鼠标方向突然加速逃跑 */
-function panicSheep(now: number) {
-  const cx = sheepX + sheepNaturalW / 2
-  const cy = sheepY + sheepNaturalH / 2
+/** 鼠标碰到羊但没点中：这只羊受惊，朝远离鼠标方向突然加速逃跑 */
+function panicChaseSheep(s: ChaseSheep, now: number) {
+  const cx = s.x + CHASE_SHEEP_W / 2
+  const cy = s.y + CHASE_SHEEP_H / 2
   let angle = Math.atan2(cy - pointerY, cx - pointerX)
   if (!Number.isFinite(angle)) angle = Math.random() * Math.PI * 2
   angle += (Math.random() - 0.5) * 0.55 // 带点随机，不至于每次都是死直线
   const speed = 1580 + Math.random() * 520 // 明显比正常 680~1100 更快
-  sheepAngle = angle
-  sheepVX = Math.cos(angle) * speed
-  sheepVY = Math.sin(angle) * speed * 0.78
-  // 受惊冲刺约 0.9 秒，然后恢复普通乱窜速度
-  sheepNextTurn = now + 900
-  sheepPanicUntil = now + 900
-  sheepPanicked.value = true
-  window.clearTimeout(sheepPanicTimer)
-  sheepPanicTimer = window.setTimeout(() => {
-    sheepPanicked.value = false
-  }, 900)
-  sheepTaunt.value = SHEEP_PANIC_LINES[Math.floor(Math.random() * SHEEP_PANIC_LINES.length)]
-  panicTauntUntil = performance.now() + 950
+  s.vx = Math.cos(angle) * speed
+  s.vy = Math.sin(angle) * speed * 0.78
+  s.nextTurn = now + 900
+  s.panicUntil = now + 900
+  s.panic = true
+  s.bubble = SHEEP_PANIC_LINES[Math.floor(Math.random() * SHEEP_PANIC_LINES.length)]
+  s.bubbleUntil = now + 950
   tick()
+  window.setTimeout(() => {
+    const target = chaseSheep.value.find((x) => x.key === s.key)
+    if (target) target.panic = false
+  }, 900)
 }
 
-function sheepFrame(now: number) {
-  if (unmounted || disposed || stage.value !== 'sheep' || sheepState.value !== 'running') return
-  const dt = Math.min(0.05, (now - (sheepLast || now)) / 1000 || 0.016)
-  sheepLast = now
-  // 鼠标摸到羊（悬停未点击）→ 立刻受惊加速逃跑
-  if (pointerInside) {
-    const pad = 8
-    const hovering =
-      pointerX >= sheepX - pad &&
-      pointerX <= sheepX + sheepNaturalW + pad &&
-      pointerY >= sheepY - pad &&
-      pointerY <= sheepY + sheepNaturalH + pad
-    if (hovering && !sheepHovered) {
-      sheepHovered = true
-      panicSheep(now)
-    } else if (!hovering) {
-      sheepHovered = false
+function chaseFrame(now: number) {
+  chaseRaf = 0
+  if (unmounted || disposed || stage.value !== 'sheep' || sheepPhase.value !== 'chasing') return
+  const dt = Math.min(0.05, chaseLastTs ? (now - chaseLastTs) / 1000 : 0.016)
+  chaseLastTs = now
+  const b = chaseBounds()
+  let anyRunning = false
+  for (const s of chaseSheep.value) {
+    if (s.state !== 'running') continue
+    anyRunning = true
+    if (pointerInside) {
+      const pad = 8
+      const hovering =
+        pointerX >= s.x - pad &&
+        pointerX <= s.x + CHASE_SHEEP_W + pad &&
+        pointerY >= s.y - pad &&
+        pointerY <= s.y + CHASE_SHEEP_H + pad
+      if (hovering && !s.hovered) {
+        s.hovered = true
+        panicChaseSheep(s, now)
+      } else if (!hovering) {
+        s.hovered = false
+      }
     }
+    if (now >= s.nextTurn && now >= s.panicUntil) pickChaseVelocity(s, now)
+    s.x += s.vx * dt
+    s.y += s.vy * dt
+    if (s.x <= b.minX) {
+      s.x = b.minX
+      s.vx = Math.abs(s.vx)
+    } else if (s.x >= b.maxX) {
+      s.x = b.maxX
+      s.vx = -Math.abs(s.vx)
+    }
+    if (s.y <= b.minY) {
+      s.y = b.minY
+      s.vy = Math.abs(s.vy)
+    } else if (s.y >= b.maxY) {
+      s.y = b.maxY
+      s.vy = -Math.abs(s.vy)
+    }
+    s.rot += s.vx * dt * 0.035
+    s.rot = Math.max(-16, Math.min(16, s.rot * 0.985))
+    setChaseSheepTransform(s)
   }
-  if (now >= sheepNextTurn && now >= sheepPanicUntil) pickSheepVelocity(now)
-  const b = sheepBounds()
-  sheepX += sheepVX * dt
-  sheepY += sheepVY * dt
-  if (sheepX <= b.minX) {
-    sheepX = b.minX
-    sheepVX = Math.abs(sheepVX)
-  } else if (sheepX >= b.maxX) {
-    sheepX = b.maxX
-    sheepVX = -Math.abs(sheepVX)
-  }
-  if (sheepY <= b.minY) {
-    sheepY = b.minY
-    sheepVY = Math.abs(sheepVY)
-  } else if (sheepY >= b.maxY) {
-    sheepY = b.maxY
-    sheepVY = -Math.abs(sheepVY)
-  }
-  sheepRot += sheepVX * dt * 0.035
-  sheepRot = Math.max(-16, Math.min(16, sheepRot * 0.985))
-  setSheepTransform()
-  sheepRaf = requestAnimationFrame(sheepFrame)
+  if (anyRunning) chaseRaf = requestAnimationFrame(chaseFrame)
 }
 
 function startSheep() {
   stage.value = 'sheep'
-  sheepState.value = 'running'
-  sheepRemaining.value = 10
-  sheepHint.value = '点击小羊或它背上的字母抓住它！'
-  sheepAutoQueued = false
-  sheepPanicked.value = false
-  sheepHovered = false
-  sheepPanicUntil = 0
+  // 先停在「待开始」画面：主持人点按钮（或按空格 / 回车 / 翻页笔下一页）后三只小羊才开跑、15 秒计时才开始
+  sheepPhase.value = 'ready'
+  sheepRemaining.value = 15
+  sheepHint.value = ''
+  chaseSheep.value = []
+  chaseSheepEls.clear()
+  chaseFinished = false
+  chaseEnding = false
+  chaseDeliveredCount = 0
+  chaseLastTs = 0
   pointerInside = false
-  window.clearTimeout(sheepPanicTimer)
-  nextTick(() => {
-    if (unmounted) return
-    const root = rootEl.value
-    const el = sheepEl.value
-    if (el) {
-      sheepNaturalW = el.offsetWidth || 190
-      sheepNaturalH = el.offsetHeight || 150
-    }
-    const W = root?.clientWidth || 1600
-    const H = root?.clientHeight || 760
-    sheepX = Math.max(80, Math.min(W - sheepNaturalW - 80, W * 0.5 - sheepNaturalW / 2))
-    sheepY = Math.max(120, Math.min(H - sheepNaturalH - 80, H * 0.42))
-    sheepRot = 0
-    sheepStartAt = performance.now()
-    pickSheepVelocity(sheepStartAt)
-    setSheepTransform()
-    sheepLast = 0
-    sheepRaf = requestAnimationFrame(sheepFrame)
-    // 倒计时与超时自动归位用定时器驱动，保证第 11 秒一定自动送出
-    window.clearInterval(sheepHudTimer)
-    sheepHudTimer = window.setInterval(() => {
-      if (stage.value !== 'sheep' || sheepState.value !== 'running' || sheepAutoQueued) return
-      const left = Math.max(0, Math.ceil((SHEEP_CATCH_MS - (performance.now() - sheepStartAt)) / 1000))
-      sheepRemaining.value = left
-    }, 150)
-    // 奔跑时不停说骚话逗主持人
-    let tauntIdx = 0
-    sheepTaunt.value = SHEEP_TAUNTS[0]
-    window.clearInterval(tauntTimer)
-    tauntTimer = window.setInterval(() => {
-      if (stage.value !== 'sheep' || sheepState.value !== 'running' || sheepAutoQueued) return
-      if (performance.now() < panicTauntUntil) return
-      tauntIdx = (tauntIdx + 1) % SHEEP_TAUNTS.length
-      sheepTaunt.value = SHEEP_TAUNTS[tauntIdx]
-    }, 1150)
-    later(() => {
-      if (stage.value !== 'sheep' || sheepState.value !== 'running') return
-      sheepAutoQueued = true
-      sheepRemaining.value = 0
-      sheepTaunt.value = '时间到咯！不陪你玩啦～'
-      sheepHint.value = '时间到！第 11 秒小羊会自动把字母送到位置…'
-    }, SHEEP_CATCH_MS)
-    later(() => {
-      if (stage.value !== 'sheep' || sheepState.value !== 'running') return
-      deliverSheep(true)
-    }, SHEEP_AUTO_MS)
-  })
+  cancelAnimationFrame(chaseRaf)
+  window.clearInterval(chaseHudTimer)
+  window.clearInterval(chaseTauntTimer)
 }
 
-function onSheepClick() {
-  if (stage.value !== 'sheep' || sheepState.value !== 'running') return
-  // 必须 10 秒内点中才算抓住
-  if (performance.now() - sheepStartAt > SHEEP_CATCH_MS) return
-  cancelAnimationFrame(sheepRaf)
-  window.clearInterval(tauntTimer)
-  sheepState.value = 'caught'
-  sheepHint.value = '抓住啦！小羊把字母送过去…'
+function beginSheepChase() {
+  if (unmounted || disposed || stage.value !== 'sheep' || sheepPhase.value !== 'ready') return
+  const root = rootEl.value
+  const { W, H } = rootSize(root)
+  const pos4 = order.value[3]
+  const winnerCh = pos4 === undefined ? '' : letters.value[pos4] || ''
+  const defs = [
+    { id: pos4 === undefined ? 'w3' : `w${pos4}`, ch: winnerCh, isWinner: true, winnerIndex: pos4 ?? 3 },
+    { id: 'd1', ch: decoyChars.value[1] || 'X', isWinner: false, winnerIndex: -1 },
+    { id: 'd2', ch: decoyChars.value[2] || 'Y', isWinner: false, winnerIndex: -1 },
+  ]
+  // 三只小羊分散在画面不同位置出发（顺序随机，观众看不出哪只是中奖字母羊）
+  const startPoints = shuffleList([
+    { fx: 0.16, fy: 0.28 },
+    { fx: 0.52, fy: 0.56 },
+    { fx: 0.28, fy: 0.74 },
+  ])
+  sheepPhase.value = 'chasing'
+  chaseStartAt = performance.now()
+  chaseLastTs = 0
+  chaseEnding = false
+  chaseFinished = false
+  chaseDeliveredCount = 0
+  sheepRemaining.value = 15
+  sheepHint.value = '点击抓住三只小羊（背上的字母抓住后才显示），15 秒内没抓住的会自动把字母送回篮子'
+  chaseSheep.value = defs.map((d, idx) => {
+    const pt = startPoints[idx]
+    const x = Math.max(40, Math.min(W - CHASE_SHEEP_W - 40, pt.fx * W))
+    const y = Math.max(140, Math.min(H - CHASE_SHEEP_H - 70, pt.fy * H))
+    return {
+      key: idx,
+      ...d,
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      rot: 0,
+      nextTurn: 0,
+      panicUntil: 0,
+      hovered: false,
+      state: 'running',
+      showLetter: false,
+      panic: false,
+      bubble: '',
+      bubbleUntil: 0,
+    } as ChaseSheep
+  })
+  tick()
+  nextTick(() => {
+    if (unmounted || stage.value !== 'sheep' || sheepPhase.value !== 'chasing') return
+    const now = performance.now()
+    for (const s of chaseSheep.value) {
+      pickChaseVelocity(s, now)
+      setChaseSheepTransform(s)
+    }
+    cancelAnimationFrame(chaseRaf)
+    chaseRaf = requestAnimationFrame(chaseFrame)
+  })
+  // 15 秒倒计时
+  window.clearInterval(chaseHudTimer)
+  chaseHudTimer = window.setInterval(() => {
+    if (stage.value !== 'sheep' || sheepPhase.value !== 'chasing') return
+    sheepRemaining.value = Math.max(0, Math.ceil((CHASE_CATCH_MS - (performance.now() - chaseStartAt)) / 1000))
+  }, 150)
+  // 奔跑时不停说骚话逗主持人
+  window.clearInterval(chaseTauntTimer)
+  let tauntIdx = 0
+  chaseTauntTimer = window.setInterval(() => {
+    if (stage.value !== 'sheep' || sheepPhase.value !== 'chasing') return
+    const now = performance.now()
+    tauntIdx += 1
+    for (const s of chaseSheep.value) {
+      if (s.state !== 'running') continue
+      if (now < s.panicUntil || now < s.bubbleUntil) continue
+      if (Math.random() < 0.5) {
+        s.bubble = SHEEP_TAUNTS[tauntIdx % SHEEP_TAUNTS.length]
+        s.bubbleUntil = now + 1100
+      }
+    }
+  }, 1150)
+  // 15 秒到：还没抓住的小羊自动把字母送回篮子
+  later(() => {
+    if (stage.value !== 'sheep' || sheepPhase.value !== 'chasing' || chaseEnding) return
+    chaseEnding = true
+    sheepRemaining.value = 0
+    sheepHint.value = '时间到！还没抓住的小羊自动把字母送回篮子…'
+    for (const s of chaseSheep.value) {
+      if (s.state === 'running') {
+        // 没抓住的小羊先原地停住 1.5 秒，说一句自己送过去的话，再出发送回篮子
+        s.state = 'waiting'
+        s.panic = false
+        s.hovered = false
+        s.bubble = '时间到咯！我自己把字母送回篮子～'
+        s.bubbleUntil = 0
+        later(() => {
+          if (stage.value === 'sheep' && s.state === 'waiting') deliverChaseSheep(s, true)
+        }, 1500)
+      }
+    }
+  }, CHASE_CATCH_MS)
+}
+
+function onChaseSheepClick(s: ChaseSheep) {
+  if (unmounted || disposed || stage.value !== 'sheep' || sheepPhase.value !== 'chasing') return
+  if (s.state !== 'running') return
+  if (performance.now() - chaseStartAt > CHASE_CATCH_MS) return
+  s.state = 'caught'
+  s.showLetter = true // 抓住了才显示背上的字母
+  s.panic = false
+  s.bubble = '哎呀！被逮住了！'
+  s.bubbleUntil = performance.now() + 900
   tick()
   later(() => {
-    if (stage.value === 'sheep') deliverSheep(false)
+    if (stage.value === 'sheep') deliverChaseSheep(s, false)
   }, 480)
 }
 
-function deliverSheep(auto: boolean) {
-  if (stage.value !== 'sheep' || sheepState.value === 'delivering' || sheepState.value === 'done') return
-  cancelAnimationFrame(sheepRaf)
-  window.clearInterval(tauntTimer)
-  sheepState.value = 'delivering'
-  if (auto) sheepHint.value = '第 11 秒 · 小羊自动把字母送到位置…'
-  const el = sheepEl.value
-  const root = rootEl.value
-  const pos = order.value[3]
-  let tx = sheepX
-  let ty = sheepY
-  if (root && pos !== undefined) {
-    const c = futureSlotCenter(pos)
-    tx = c.x - sheepNaturalW / 2
-    ty = c.y - sheepNaturalH / 2
+function deliverChaseSheep(s: ChaseSheep, auto: boolean) {
+  if (s.state === 'delivering' || s.state === 'done') return
+  const wasWaiting = s.state === 'waiting'
+  s.state = 'delivering'
+  if (auto && !wasWaiting) {
+    s.bubble = '到点啦，我自己送回篮子～'
+    s.bubbleUntil = performance.now() + 1800
   }
-  deliveryDone = false
+  const el = chaseSheepEls.get(s.key)
+  const c = basketDropCenter()
+  const tx = c.x - CHASE_SHEEP_W / 2
+  const ty = c.y - 28
+  let finishedAnim = false
+  const complete = () => {
+    if (finishedAnim) return
+    finishedAnim = true
+    if (el) {
+      el.getAnimations().forEach((a) => a.cancel())
+      el.style.opacity = '0'
+      el.style.pointerEvents = 'none'
+    }
+    completeChaseDelivery(s)
+  }
   if (el) {
-    const from = `translate3d(${sheepX}px, ${sheepY}px, 0) rotate(${sheepRot}deg)`
+    const from = `translate3d(${s.x}px, ${s.y}px, 0) rotate(${s.rot}deg)`
     const to = `translate3d(${tx}px, ${ty}px, 0) rotate(0deg) scale(0.62)`
     const anim = el.animate(
       [
@@ -1321,11 +1755,42 @@ function deliverSheep(auto: boolean) {
       ],
       { duration: auto ? 1000 : 1050, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' },
     )
-    anim.onfinish = () => finishSheepDelivery(el)
+    anim.onfinish = complete
     // 兜底：不依赖动画事件（后台/低帧率下也保证归位流程继续）
-    later(() => finishSheepDelivery(el), 1250)
+    later(complete, 1250)
   } else {
-    finishSheepDelivery(null)
+    complete()
+  }
+}
+
+function completeChaseDelivery(s: ChaseSheep) {
+  if (s.state === 'done') return
+  s.state = 'done'
+  addBasketLetter({ id: s.id, ch: s.ch, isWinner: s.isWinner, winnerIndex: s.winnerIndex })
+  if (s.isWinner) {
+    // 中奖的第 4 个字母进篮子：亮出 + 大字母砸屏反馈（保持与其它关卡一致）
+    revealedCount.value = Math.max(revealedCount.value, 4)
+    slamLetterText.value = s.ch
+    slamKey.value += 1
+    slamVisible.value = true
+    gong()
+    shake()
+    emit('letter', { letter: s.ch, no: 4, total: letters.value.length })
+    emit('slam')
+    window.clearTimeout(slamTimer)
+    slamTimer = window.setTimeout(() => {
+      slamVisible.value = false
+    }, 760)
+  }
+  chaseDeliveredCount += 1
+  if (chaseDeliveredCount >= chaseSheep.value.length && !chaseFinished) {
+    chaseFinished = true
+    chaseEnding = true
+    window.clearInterval(chaseHudTimer)
+    window.clearInterval(chaseTauntTimer)
+    later(() => {
+      if (stage.value === 'sheep') afterLetterRevealed()
+    }, 1100)
   }
 }
 
@@ -1339,7 +1804,7 @@ function startFinalDelivery() {
   const startIdx = revealedCount.value
   const remaining = order.value.slice(startIdx)
   if (!remaining.length || remainingCount.value <= 0) {
-    revealFull()
+    enterSortReady()
     return
   }
   stage.value = 'deliver'
@@ -1398,7 +1863,7 @@ function startNextDeliverSheep() {
     deliverTargetPos.value = null
     deliverSheepVisible.value = false
     later(() => {
-      if (stage.value === 'deliver') revealFull()
+      if (stage.value === 'deliver') enterSortReady()
     }, 420)
     return
   }
@@ -1407,9 +1872,7 @@ function startNextDeliverSheep() {
     revealSecondFallbackFinal()
     return
   }
-  const rr = root.getBoundingClientRect()
-  const W = rr.width || 1600
-  const H = rr.height || 760
+  const { W, H } = rootSize(root)
   const pos = deliverPositions[deliverIndex]
   // 下一只小羊在这一次出现后 4~5 秒才出现
   deliverNextSpawnAt = performance.now() + 4000 + Math.round(Math.random() * 1000)
@@ -1423,9 +1886,10 @@ function startNextDeliverSheep() {
   deliverSheepVisible.value = true
   nextTick(() => {
     if (unmounted || stage.value !== 'deliver') return
-    const c = futureSlotCenter(pos)
-    let destX = c.x - DELIVER_SHEEP_W / 2
-    let destY = c.y - 28
+    // 剩余中奖字母也送进右侧字母篮
+    const c = basketDropCenter()
+    const destX = c.x - DELIVER_SHEEP_W / 2
+    const destY = c.y - 28
     // 随机从屏幕上 / 右 / 下 / 左四个方向之一进入（尽量不和上一只同方向）
     let dir = Math.floor(Math.random() * 4)
     if (dir === deliverLastDir) dir = (dir + 1 + Math.floor(Math.random() * 3)) % 4
@@ -1464,7 +1928,8 @@ function startNextDeliverSheep() {
       const ch = letters.value[pos] || ''
       deliverCarrying.value = false
       deliverCh.value = ''
-      deliverLine.value = '放好啦！'
+      deliverLine.value = '放进篮子啦！'
+      addBasketLetter({ id: `w${pos}`, ch, isWinner: true, winnerIndex: pos })
       freshIndex.value = pos
       softFresh.value = true
       revealedCount.value = Math.min(letters.value.length, revealedCount.value + 1)
@@ -1487,14 +1952,287 @@ function startNextDeliverSheep() {
 
 function revealSecondFallbackFinal() {
   if (stage.value !== 'deliver') return
-  revealFull()
+  enterSortReady()
+}
+
+// ---------- 排序小羊：把右侧篮子里的所有字母（N 个中奖字母 + 3 个干扰字母）叼出来排序 ----------
+// 中奖字母相对顺序正确、3 个干扰字母随机插入排列；排好后从前往后逐个点亮中奖字母（干扰字母不点亮），
+// 点亮到最后一个后干扰字母淡出消失、中奖字母跃到屏幕正中，随后弹出结算画面。
+const SORT_SHEEP_W = 170
+const SORT_SHEEP_H = 150
+const BIG_TILE_W = 112
+const BIG_TILE_H = 124
+type SortPhase = 'idle' | 'ready' | 'sorting' | 'lighting' | 'leaping'
+const sortPhase = ref<SortPhase>('idle')
+const sortCarryCh = ref('')
+const sortLine = ref('')
+const sortSheepVisible = ref(false)
+const sortSheepEl = ref<HTMLElement | null>(null)
+let sortSheepX = 0
+let sortSheepY = 0
+const sortStarted = computed(() => sortPhase.value !== 'ready' && sortPhase.value !== 'idle')
+const leapItems = ref<
+  {
+    id: string
+    ch: string
+    winnerIndex: number
+    start: { x: number; y: number; w: number; h: number }
+    end: { x: number; y: number }
+  }[]
+>([])
+const leapEls = new Map<number, HTMLElement>()
+
+function setLeapRef(i: number, el: unknown) {
+  if (el instanceof HTMLElement) leapEls.set(i, el)
+  else leapEls.delete(i)
+}
+
+function enterSortReady() {
+  if (unmounted || disposed || stage.value === 'done') return
+  clearTimers()
+  stage.value = 'sort'
+  sortPhase.value = 'ready'
+  placedItems.value = []
+  litIds.value = []
+  leavingIds.value = []
+  sortSequence.value = []
+  leapItems.value = []
+  leapEls.clear()
+  sortCarryCh.value = ''
+  sortLine.value = '咩？篮子里怎么多了几个陌生字母…'
+  sortSheepVisible.value = true
+  nextTick(() => {
+    if (unmounted || stage.value !== 'sort') return
+    const root = rootEl.value
+    const W = root?.clientWidth || 1600
+    const H = root?.clientHeight || 760
+    sortSheepX = Math.max(40, Math.min(W - SORT_SHEEP_W - 40, W / 2 - SORT_SHEEP_W / 2))
+    sortSheepY = Math.max(180, Math.min(H - SORT_SHEEP_H - 60, H * 0.56))
+    const el = sortSheepEl.value
+    if (el) el.style.transform = `translate3d(${sortSheepX}px, ${sortSheepY}px, 0)`
+  })
+}
+
+function hopSortSheep(toX: number, toY: number, dur: number, onDone?: () => void) {
+  const el = sortSheepEl.value
+  const fromX = sortSheepX
+  const fromY = sortSheepY
+  sortSheepX = toX
+  sortSheepY = toY
+  const finalT = `translate3d(${toX}px, ${toY}px, 0)`
+  let done = false
+  const settle = () => {
+    if (done) return
+    done = true
+    if (el) {
+      el.getAnimations().forEach((a) => a.cancel())
+      el.style.transform = finalT
+    }
+    onDone?.()
+  }
+  if (!el) {
+    settle()
+    return
+  }
+  const midX = (fromX + toX) / 2
+  const midY = Math.min(fromY, toY) - 46
+  const anim = el.animate(
+    [
+      { transform: `translate3d(${fromX}px, ${fromY}px, 0) rotate(${toX >= fromX ? -5 : 5}deg)` },
+      { transform: `translate3d(${midX}px, ${midY}px, 0) rotate(${toX >= fromX ? 4 : -4}deg)`, offset: 0.5 },
+      { transform: finalT },
+    ],
+    { duration: dur, easing: 'cubic-bezier(0.3, 0.04, 0.26, 1)', fill: 'both' },
+  )
+  anim.onfinish = settle
+  later(settle, dur + 180)
+}
+
+function sortHopDuration(fromX: number, fromY: number, toX: number, toY: number) {
+  const dist = Math.hypot(toX - fromX, toY - fromY)
+  return Math.round(Math.max(360, Math.min(760, dist * 0.58)))
+}
+
+/** 生成排序序列：中奖字母按名字正确顺序 + 3 个干扰字母随机插入 */
+function buildSortSequence(): RowItem[] {
+  const winnerItems = letters.value.map((ch, i) => ({
+    id: `w${i}`,
+    ch,
+    isWinner: true,
+    winnerIndex: i,
+  }))
+  const decoys = ['d0', 'd1', 'd2']
+    .map((id) => basketItems.value.find((it) => it.id === id))
+    .filter((it): it is BasketItem => !!it)
+    .map((it) => ({ id: it.id, ch: it.ch, isWinner: false, winnerIndex: -1 }))
+  const seq: { id: string; ch: string; isWinner: boolean; winnerIndex: number }[] = [...winnerItems]
+  for (const d of shuffleList(decoys)) {
+    const pos = Math.floor(Math.random() * (seq.length + 1))
+    seq.splice(pos, 0, d)
+  }
+  return seq.map((s, idx) => ({ ...s, rowIndex: idx }))
+}
+
+function beginSorting() {
+  if (unmounted || disposed || stage.value !== 'sort' || sortPhase.value !== 'ready') return
+  sortPhase.value = 'sorting'
+  tick()
+  sortLine.value = '收到！马上把篮子里的字母一个个叼出来排好～'
+  sortSequence.value = buildSortSequence()
+  placedItems.value = []
+  litIds.value = []
+  leavingIds.value = []
+  sortLettersFrom(0)
+}
+
+/** 排序小羊按最终序列逐个去右侧篮子里叼字母，放到顶部对应的位置 */
+function sortLettersFrom(i: number) {
+  if (unmounted || disposed || stage.value !== 'sort') return
+  const seq = sortSequence.value
+  if (i >= seq.length) {
+    sortCarryCh.value = ''
+    sortLine.value = '排好啦！'
+    later(() => {
+      if (stage.value === 'sort') startLighting()
+    }, 650)
+    return
+  }
+  const item = seq[i]
+  const root = rootEl.value
+  const { W, H } = rootSize(root)
+  // 篮子在 root 右下角（CSS right:24px; bottom:30px），field 内部再偏移 left:22px / top:26px
+  const live = basketItems.value.find((it) => it.id === item.id)
+  let pickX: number
+  let pickY: number
+  if (live && live.inBasket) {
+    const bx = W - 24 - BASKET_W + BASKET_PAD_L
+    const by = H - 30 - BASKET_H + BASKET_PAD_T
+    pickX = bx + live.x - SORT_SHEEP_W / 2
+    pickY = by + live.y - SORT_SHEEP_H * 0.62
+  } else {
+    const c = basketDropCenter()
+    pickX = c.x - SORT_SHEEP_W / 2
+    pickY = c.y - SORT_SHEEP_H * 0.62
+  }
+  pickX = Math.max(20, Math.min(W - SORT_SHEEP_W - 20, pickX))
+  pickY = Math.max(130, Math.min(H - SORT_SHEEP_H - 30, pickY))
+  sortLine.value = `第 ${i + 1} 个：去篮子里叼「${item.ch}」～`
+  const d1 = sortHopDuration(sortSheepX, sortSheepY, pickX, pickY)
+  hopSortSheep(pickX, pickY, d1, () => {
+    if (stage.value !== 'sort') return
+    if (live) live.inBasket = false
+    sortCarryCh.value = item.ch
+    sortLine.value = '叼到啦！排到上面去～'
+    tick()
+    later(() => {
+      if (stage.value !== 'sort') return
+      const slot = slotCenter(i)
+      const putX = slot.x - SORT_SHEEP_W / 2
+      const putY = slot.y - 28
+      sortLine.value = `放到第 ${i + 1} 位～`
+      const d2 = sortHopDuration(sortSheepX, sortSheepY, putX, putY)
+      hopSortSheep(putX, putY, d2, () => {
+        if (stage.value !== 'sort') return
+        sortCarryCh.value = ''
+        placedItems.value.push(item)
+        chime()
+        sortLine.value = i + 1 >= seq.length ? '全部排好啦！' : '放好啦，继续下一个～'
+        later(() => {
+          if (stage.value !== 'sort') return
+          sortLettersFrom(i + 1)
+        }, 300)
+      })
+    }, 220)
+  })
+}
+
+/** 排好后：从前往后逐个点亮中奖字母（干扰字母不会被点亮） */
+function startLighting() {
+  if (unmounted || disposed || stage.value !== 'sort') return
+  sortPhase.value = 'lighting'
+  sortSheepVisible.value = false
+  sortLine.value = ''
+  const winners = placedItems.value
+    .filter((it) => it.isWinner)
+    .sort((a, b) => a.rowIndex - b.rowIndex)
+  let k = 0
+  const step = () => {
+    if (unmounted || disposed || stage.value !== 'sort' || sortPhase.value !== 'lighting') return
+    if (k >= winners.length) {
+      later(() => startLeap(), 800)
+      return
+    }
+    const it = winners[k]
+    litIds.value = [...litIds.value, it.id]
+    if (k === winners.length - 1) chime()
+    else tick()
+    k += 1
+    // 中奖字母每隔 2.5 秒亮一个，节奏放慢给全场悬念
+    later(step, 2500)
+  }
+  later(step, 1000)
+}
+
+/** 点亮到最后一个后：干扰字母淡出消失，中奖字母跃到屏幕正中组成完整名字 */
+function startLeap() {
+  if (unmounted || disposed || stage.value !== 'sort') return
+  sortPhase.value = 'leaping'
+  const root = rootEl.value
+  const { W, H } = rootSize(root)
+  const winners = placedItems.value
+    .filter((it) => it.isWinner)
+    .sort((a, b) => a.rowIndex - b.rowIndex)
+  leavingIds.value = placedItems.value.filter((it) => !it.isWinner).map((it) => it.id)
+  const n = winners.length
+  const gapAfter = gapBeforeIndex.value
+  const tileW = BIG_TILE_W
+  const tileH = BIG_TILE_H
+  const gap = 10
+  const extraGap = 26
+  let totalW = n * tileW + Math.max(0, n - 1) * gap
+  if (gapAfter >= 0 && gapAfter < n) totalW += extraGap
+  let x = W / 2 - totalW / 2 + tileW / 2
+  const cy = H * 0.44
+  const items = winners.map((it) => {
+    const s = slotCenter(it.rowIndex)
+    const target = { x, y: cy }
+    x += tileW + gap
+    if (gapAfter >= 0 && it.winnerIndex === gapAfter - 1) x += extraGap
+    return {
+      id: it.id,
+      ch: it.ch,
+      winnerIndex: it.winnerIndex,
+      start: { x: s.x, y: s.y, w: s.w, h: s.h },
+      end: target,
+    }
+  })
+  leapItems.value = items
+  leapEls.clear()
+  nextTick(() => {
+    if (unmounted || stage.value !== 'sort') return
+    items.forEach((it, idx) => {
+      const el = leapEls.get(idx)
+      if (!el) return
+      const from = `translate3d(${(it.start.x - tileW / 2).toFixed(1)}px, ${(it.start.y - tileH / 2).toFixed(1)}px, 0) scale(${(it.start.w / tileW).toFixed(3)})`
+      const to = `translate3d(${(it.end.x - tileW / 2).toFixed(1)}px, ${(it.end.y - tileH / 2).toFixed(1)}px, 0) scale(1)`
+      el.style.transform = from
+      el.animate([{ transform: from }, { transform: to }], {
+        duration: 900,
+        delay: idx * 70,
+        easing: 'cubic-bezier(0.3, 0.04, 0.24, 1)',
+        fill: 'forwards',
+      })
+    })
+    later(() => {
+      if (stage.value === 'sort') revealFull()
+    }, 900 + n * 70 + 1000)
+  })
 }
 
 function revealFull() {
   if (stage.value === 'done') return
   clearTimers()
   cancelAnimationFrame(chargeRaf)
-  cancelAnimationFrame(sheepRaf)
   revealedCount.value = letters.value.length
   stage.value = 'done'
   chime()
@@ -1518,20 +2256,30 @@ function applyDone() {
   window.clearTimeout(teaseTimer)
   showTease.value = false
   cancelAnimationFrame(chargeRaf)
-  cancelAnimationFrame(sheepRaf)
   revealedCount.value = letters.value.length
   stage.value = 'done'
   slamVisible.value = false
-  sheepState.value = 'done'
+  sheepPhase.value = 'ready'
+  chaseSheep.value = []
   keySheepVisible.value = false
   keyCarryCh.value = ''
+  keyDecoySheepVisible.value = false
   deliverSheepVisible.value = false
   deliverCarrying.value = false
   deliverTargetPos.value = null
+  sortPhase.value = 'idle'
+  sortSheepVisible.value = false
+  sortCarryCh.value = ''
+  placedItems.value = []
+  litIds.value = []
+  leavingIds.value = []
+  leapItems.value = []
+  leapEls.clear()
   finished = true
 }
 
 onMounted(() => {
+  window.addEventListener('keydown', onGateKey)
   void loadEmployees()
   if (props.done) {
     order.value = letters.value.map((_, i) => i)
@@ -1539,7 +2287,9 @@ onMounted(() => {
     return
   }
   shuffleOrder()
+  initDecoyChars()
   nextTick(() => {
+    if (unmounted) return
     startNextEffect()
   })
 })
@@ -1553,9 +2303,9 @@ watch(
 
 onBeforeUnmount(() => {
   unmounted = true
+  window.removeEventListener('keydown', onGateKey)
   clearTimers()
   cancelAnimationFrame(chargeRaf)
-  cancelAnimationFrame(sheepRaf)
   window.clearTimeout(shakeTimer)
   window.clearTimeout(slamTimer)
   window.clearTimeout(teaseTimer)
@@ -1566,8 +2316,10 @@ onBeforeUnmount(() => {
     el.getAnimations().forEach((a) => a.cancel())
   })
   keySheepEl.value?.getAnimations().forEach((a) => a.cancel())
+  keyDecoySheepEl.value?.getAnimations().forEach((a) => a.cancel())
   deliverSheepEl.value?.getAnimations().forEach((a) => a.cancel())
-  sheepEl.value?.getAnimations().forEach((a) => a.cancel())
+  chaseSheepEls.forEach((el) => el.getAnimations().forEach((a) => a.cancel()))
+  leapEls.forEach((el) => el.getAnimations().forEach((a) => a.cancel()))
 })
 </script>
 
@@ -1582,25 +2334,55 @@ onBeforeUnmount(() => {
   >
     <div class="bg-ornament" aria-hidden="true"></div>
 
-    <!-- 已揭晓字母槽：只展示已揭示字母所在范围（随机顺序揭示，不提前暴露名字长度/位置） -->
+    <!-- 右侧字母篮：中奖字母（N 个）+ 3 个干扰字母都在这里物理堆叠摆放 -->
+    <div v-if="basketVisible" class="basket" aria-label="字母篮">
+      <div class="basket-back" aria-hidden="true"></div>
+      <div class="basket-field">
+        <div
+          v-for="it in basketItems"
+          :key="it.id"
+          v-show="it.inBasket"
+          class="basket-letter"
+          :style="{
+            transform: `translate3d(${(it.x - BASKET_R).toFixed(1)}px, ${(it.y - BASKET_R).toFixed(1)}px, 0)`,
+          }"
+        >
+          {{ it.ch }}
+        </div>
+      </div>
+      <div class="basket-front" aria-hidden="true"></div>
+      <span class="basket-label">字母篮</span>
+    </div>
+
+    <!-- 排序小羊排好的一行（N 个中奖字母 + 3 个干扰字母随机插入；空槽位不显示，放一个出现一个） -->
     <div
-      v-if="stage !== 'done' && slotCells.length"
-      class="slots"
-      :class="{ many: slotCells.length > 6 }"
+      v-if="stage !== 'done' && placedItems.length > 0"
+      class="slots placed-slots"
+      :class="{ many: rowTotal > 6 }"
     >
       <div
-        v-for="c in slotCells"
-        :key="c.i"
-        class="slot"
-        :class="{ on: c.on, target: c.target, fresh: freshIndex === c.i, soft: freshIndex === c.i && softFresh }"
+        v-for="it in placedItems"
+        :key="it.id"
+        class="slot on fresh"
+        :class="{
+          lit: it.isWinner && litIds.includes(it.id),
+          decoyHidden: leavingIds.includes(it.id),
+          taken: sortPhase === 'leaping' && it.isWinner,
+        }"
       >
-        <span class="slot-ch">{{ c.ch }}</span>
-        <span v-if="showTease && c.on && c.i === teaseIndex" class="tease-pop">
-          <span class="tease-bubble">嘿嘿，我蹲在第 {{ c.i + 1 }} 位</span>
-          <span class="tease-sheep">
-            <SheepIcon :avatar="sheepAvatar" :size="50" />
-          </span>
-        </span>
+        <span class="slot-ch">{{ it.ch }}</span>
+      </div>
+    </div>
+
+    <!-- 中奖字母从排序行跃到屏幕正中 -->
+    <div v-if="stage === 'sort' && sortPhase === 'leaping'" class="leap-layer" aria-hidden="true">
+      <div
+        v-for="(it, i) in leapItems"
+        :key="it.id"
+        :ref="(el) => setLeapRef(i, el)"
+        class="leap-letter"
+      >
+        {{ it.ch }}
       </div>
     </div>
 
@@ -1704,7 +2486,7 @@ onBeforeUnmount(() => {
             :key="t.id"
             :ref="(el) => setKeyTileRef(t.id, el)"
             class="key-tile"
-            :class="['tone-' + t.tone, { picked: keyPickedId === t.id }]"
+            :class="['tone-' + t.tone, { picked: keyPickedId === t.id || keyDecoyPickedId === t.id }]"
             :style="{
               width: t.size + 'px',
               height: t.size + 'px',
@@ -1715,7 +2497,7 @@ onBeforeUnmount(() => {
           >
         </div>
 
-        <!-- 在字母堆里找中奖字母并补到槽位的小羊 -->
+        <!-- 在字母堆里找中奖字母并送进字母篮的小羊 -->
         <div
           v-if="keySheepVisible"
           ref="keySheepEl"
@@ -1726,6 +2508,18 @@ onBeforeUnmount(() => {
           <span class="key-sheep-body"><SheepIcon :avatar="sheepAvatar" :size="140" /></span>
           <span v-if="keySheepLine" :key="keySheepLine" class="key-sheep-bubble">{{ keySheepLine }}</span>
         </div>
+
+        <!-- 第二关新增：另一只小羊同时在场，叼走一个干扰字母放进字母篮 -->
+        <div
+          v-if="keyDecoySheepVisible"
+          ref="keyDecoySheepEl"
+          class="key-sheep key-decoy-sheep"
+          :class="keyDecoySheepState"
+        >
+          <span v-if="keyDecoyCh" class="key-sheep-letter">{{ keyDecoyCh }}</span>
+          <span class="key-sheep-body"><SheepIcon :avatar="sheepAvatar" :size="140" /></span>
+          <span v-if="keyDecoyLine" :key="keyDecoyLine" class="key-sheep-bubble">{{ keyDecoyLine }}</span>
+        </div>
       </div>
 
       <!-- 效果 3：单纯的羊羊福气洞（上层收集素材，洞下方慢慢汇聚开出字母） -->
@@ -1733,7 +2527,7 @@ onBeforeUnmount(() => {
         <div
           ref="holeEl"
           class="gold-hole"
-          :class="{ drawing: fallStage !== 'raining' }"
+          :class="{ drawing: fallStage === 'drawing' || fallStage === 'done' }"
         >
           <!-- 国风金色漏斗：上宽口吸入素材，收窄到下方出字口，吸完后掉出一个字母 -->
           <svg class="funnel-svg" viewBox="0 0 1600 420" preserveAspectRatio="none" aria-hidden="true">
@@ -1785,11 +2579,22 @@ onBeforeUnmount(() => {
           <span class="hole-copy">羊羊福气洞</span>
           <span class="hole-bubble">
             {{
-              fallStage === 'raining'
-                ? '咕噜咕噜…英文名、拼音、域名真香！'
-                : '嗝～吃饱了，掉个字母出来！'
+              fallStage === 'ready'
+                ? '洞已备好，今天吃点什么好呢…'
+                : fallStage === 'raining'
+                  ? '咕噜咕噜…英文名、拼音、域名真香！'
+                  : '嗝～吃饱了，掉个字母出来！'
             }}
           </span>
+        </div>
+
+        <!-- 福气洞「待开始」画面：主持人点按钮（或按空格 / 回车 / 翻页笔下一页）后才开始天降素材 -->
+        <div v-if="fallStage === 'ready'" class="fall-ready">
+          <p class="fall-ready-eyebrow">第 3 个字 · 羊羊福气洞</p>
+          <button type="button" class="fall-start-btn" @click.stop="beginFallRain">
+            开始 · 落下福气
+          </button>
+          <p class="fall-ready-hint">点击按钮，或按 空格 / 回车 / 翻页笔下一页 开始</p>
         </div>
 
         <div class="fall-items" aria-hidden="true">
@@ -1818,32 +2623,52 @@ onBeforeUnmount(() => {
         </p>
       </div>
 
-      <!-- 效果 4：小羊背字母高速乱窜 -->
+      <!-- 效果 4：三只小羊背字母高速乱窜（背上的字母抓住后才显示；15 秒内抓完，否则自动送回篮子） -->
       <div v-else-if="stage === 'sheep'" class="sheep-zone">
-        <div class="sheep-hud">
-          <span class="sheep-timer" :class="{ urgent: sheepRemaining <= 3 }">
+        <div v-if="sheepPhase === 'chasing'" class="sheep-hud">
+          <span class="sheep-timer" :class="{ urgent: sheepRemaining <= 5 }">
             {{ sheepRemaining > 0 ? `剩余 ${sheepRemaining} 秒` : '时间到' }}
           </span>
+          <span class="sheep-caught">已抓 {{ sheepCaughtCount }} / 3</span>
           <span class="sheep-hint">{{ sheepHint }}</span>
         </div>
+
+        <!-- 第 4 关「待开始」画面：朱红描金按钮，和第 3 关的金色按钮作区分；点击后三只小羊才开跑并开始 15 秒计时 -->
+        <template v-if="sheepPhase === 'ready'">
+          <div class="sheep-ready">
+            <p class="sheep-ready-eyebrow">第 4 个字 · 小羊背字乱窜</p>
+            <button type="button" class="sheep-start-btn" @click.stop="beginSheepChase">
+              开始 · 抓小羊
+            </button>
+            <p class="sheep-ready-hint">
+              点击按钮，或按 空格 / 回车 / 翻页笔下一页 开始 · 15 秒内抓住三只小羊，否则它们会自动把字母送回篮子
+            </p>
+          </div>
+          <div class="sheep-ready-flock" aria-hidden="true">
+            <span v-for="n in 3" :key="n" class="flock-sheep">
+              <SheepIcon :avatar="sheepAvatar" :size="116" />
+            </span>
+          </div>
+        </template>
+
         <div
-          ref="sheepEl"
+          v-for="s in chaseSheep"
+          :key="s.key"
+          :ref="(el) => setChaseSheepRef(s.key, el)"
           class="trick-sheep-run"
-          :class="[sheepState, { panicked: sheepPanicked }]"
+          :class="[s.state, { panicked: s.panic }]"
           role="button"
           tabindex="0"
-          @click.stop="onSheepClick"
+          @click.stop="onChaseSheepClick(s)"
         >
-          <span class="carried-letter">{{ fourthLetter }}</span>
+          <span v-if="s.showLetter" class="carried-letter">{{ s.ch }}</span>
           <div class="sheep-body">
             <SheepIcon :avatar="sheepAvatar" :size="160" />
           </div>
-          <span v-if="sheepState === 'caught'" class="sheep-bubble">哎呀！被逮住了！</span>
-          <span v-else-if="sheepState === 'delivering'" class="sheep-bubble">
-            {{ sheepRemaining <= 0 ? '到点啦，我自己送过去，不陪你玩咯～' : '好啦好啦，送过去！' }}
-          </span>
-          <span v-else-if="sheepState === 'running' && sheepTaunt" :key="sheepTaunt" class="sheep-bubble taunt">
-            {{ sheepTaunt }}
+          <span v-if="s.state === 'caught'" class="sheep-bubble">哎呀！被逮住了！</span>
+          <span v-else-if="s.state === 'waiting' || s.state === 'delivering'" class="sheep-bubble">{{ s.bubble }}</span>
+          <span v-else-if="s.state === 'running' && s.bubble" :key="s.bubble" class="sheep-bubble taunt">
+            {{ s.bubble }}
           </span>
         </div>
       </div>
@@ -1877,6 +2702,33 @@ onBeforeUnmount(() => {
         <span class="key-sheep-body"><SheepIcon :avatar="sheepAvatar" :size="140" /></span>
         <span v-if="deliverLine" :key="deliverLine" class="key-sheep-bubble">{{ deliverLine }}</span>
       </div>
+    </div>
+
+    <!-- 排序小羊：右侧篮子里的字母都到齐后出场，用弹幕提醒主持人点击小羊来排序 -->
+    <div v-if="stage === 'sort'" class="sort-layer">
+      <div v-if="sortPhase === 'ready'" class="sort-danmaku" aria-hidden="true">
+        <span class="sort-danmaku-item d1">主持人请点击小羊，开始排序！</span>
+        <span class="sort-danmaku-item d2">点击小羊（或按 空格 / 回车）把字母按顺序叼出来，中间还混着三个干扰字母～</span>
+      </div>
+      <div
+        v-if="sortSheepVisible"
+        ref="sortSheepEl"
+        class="key-sheep sort-sheep"
+        :class="{ carrying: !!sortCarryCh, placed: sortStarted }"
+        role="button"
+        tabindex="0"
+        @click.stop="beginSorting"
+      >
+        <span v-if="sortCarryCh" class="key-sheep-letter">{{ sortCarryCh }}</span>
+        <span class="key-sheep-body"><SheepIcon :avatar="sheepAvatar" :size="140" /></span>
+        <span v-if="sortLine" :key="sortLine" class="key-sheep-bubble">{{ sortLine }}</span>
+      </div>
+      <p v-if="sortPhase === 'sorting'" class="sort-tip">
+        排序小羊正在把字母排好…（{{ placedItems.length }} / {{ rowTotal }}）
+      </p>
+      <p v-else-if="sortPhase === 'lighting'" class="sort-tip">
+        从前往后逐个点亮中奖字母…（{{ litIds.length }} / {{ letters.length }}）
+      </p>
     </div>
 
     <span v-if="shaker" class="shock"></span>
@@ -1951,6 +2803,171 @@ onBeforeUnmount(() => {
 
 .slots.many {
   gap: 8px;
+}
+
+/* ---------- 右侧字母篮：中奖字母 + 3 个干扰字母物理堆叠摆放 ---------- */
+.basket {
+  position: absolute;
+  right: 24px;
+  bottom: 30px;
+  width: 290px;
+  height: 240px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.basket-back {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 10px;
+  bottom: 10px;
+  border-radius: 12px 12px 24px 24px;
+  background: linear-gradient(180deg, rgba(74, 16, 12, 0.55), rgba(36, 8, 6, 0.86));
+}
+
+.basket-field {
+  position: absolute;
+  left: 16px;
+  top: 18px;
+  width: 258px;
+  height: 188px;
+  overflow: visible;
+}
+
+.basket-letter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 42px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff0c8;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffe9b3, #d9a94e);
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 900;
+  line-height: 1;
+  color: #5c120e;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.35),
+    0 0 10px rgba(255, 214, 130, 0.35);
+  will-change: transform;
+}
+
+.basket-front {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 8px solid #c9923a;
+  border-top: 11px solid #f0cd86;
+  border-bottom: 16px solid #b77f30;
+  border-radius: 14px 14px 34px 34px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 238, 190, 0.35),
+    0 14px 24px rgba(0, 0, 0, 0.45);
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(150, 84, 26, 0) 0 14px,
+    rgba(150, 84, 26, 0.35) 14px 28px
+  );
+}
+
+.basket-label {
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 2px 14px;
+  border: 1px solid rgba(255, 226, 166, 0.55);
+  border-radius: 999px;
+  background: rgba(30, 6, 5, 0.86);
+  font-family: var(--serif);
+  font-size: 16.8px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #ffe2a6;
+  white-space: nowrap;
+}
+
+/* 排序小羊排好的字母行（只渲染已放好的，空槽位不显示） */
+.placed-slots {
+  z-index: 7;
+}
+
+/* 中奖字母逐个高亮：整块直接变成与「跃到中屏的金色字母块」完全相同的金色渐变底 + 深红字 + 金光晕
+   用 .slot.on.lit 提高优先级，压过后面定义的 .slot.on 背景和 .slot.fresh 动画 */
+.slot.on.lit {
+  border-color: #fff0c8;
+  background: linear-gradient(180deg, #fff3cf, #f0c877 55%, #d9a94e);
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.45),
+    0 0 40px rgba(255, 214, 130, 0.7);
+  transform: scale(1.06);
+  animation: slot-lit-pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.slot.on.lit .slot-ch {
+  color: #5c120e;
+  text-shadow: none;
+}
+
+@keyframes slot-lit-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+.slot.on.decoyHidden {
+  opacity: 0;
+  transform: scale(0.75) translateY(10px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s ease;
+}
+
+.slot.on.taken {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+/* 中奖字母跃到屏幕正中 */
+.leap-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.leap-letter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 112px;
+  height: 124px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff0c8;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff3cf, #f0c877 55%, #d9a94e);
+  font-family: var(--serif);
+  font-size: 86.4px;
+  font-weight: 900;
+  line-height: 1;
+  color: #5c120e;
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.45),
+    0 0 40px rgba(255, 214, 130, 0.7);
+  will-change: transform;
 }
 
 .slot {
@@ -2546,6 +3563,91 @@ onBeforeUnmount(() => {
   z-index: 2;
 }
 
+/* ---------- 排序小羊 ---------- */
+.sort-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.sort-sheep {
+  z-index: 3;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.sort-sheep:not(.placed) .key-sheep-body {
+  filter: drop-shadow(0 0 20px rgba(255, 214, 130, 0.85)) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
+}
+
+.sort-sheep.placed {
+  pointer-events: none;
+  cursor: default;
+}
+
+.sort-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 22px;
+  border: 1px solid rgba(255, 226, 166, 0.5);
+  border-radius: 999px;
+  background: rgba(30, 6, 5, 0.78);
+  font-size: 19.2px;
+  letter-spacing: 0.08em;
+  color: #ffe2a6;
+  white-space: nowrap;
+}
+
+.sort-danmaku {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.sort-danmaku-item {
+  position: absolute;
+  left: 100%;
+  white-space: nowrap;
+  padding: 8px 26px;
+  border: 1px solid rgba(255, 226, 166, 0.65);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(70, 12, 9, 0.9), rgba(130, 24, 18, 0.9));
+  font-family: var(--serif);
+  font-size: 27.6px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff3d0;
+  text-shadow: 0 2px 0 rgba(60, 8, 6, 0.5);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.4),
+    0 0 22px rgba(255, 190, 90, 0.28);
+  animation: sort-danmaku-move 8.5s linear infinite;
+}
+
+.sort-danmaku-item.d1 {
+  top: 17%;
+}
+
+.sort-danmaku-item.d2 {
+  top: 26%;
+  font-size: 22.8px;
+  animation-duration: 10.5s;
+  animation-delay: -3.5s;
+}
+
+@keyframes sort-danmaku-move {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-2600px);
+  }
+}
+
 .deliver-tip {
   position: absolute;
   left: 50%;
@@ -2858,6 +3960,65 @@ onBeforeUnmount(() => {
   filter: brightness(1.28) saturate(1.3);
 }
 
+/* 福气洞「待开始」画面：漏斗已摆好但不落素材，等主持人按金色按钮开始 */
+.fall-ready {
+  position: absolute;
+  left: 50%;
+  top: 178px;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  text-align: center;
+}
+
+.fall-ready-eyebrow {
+  margin: 0;
+  padding: 5px 22px;
+  border-radius: 999px;
+  background: rgba(30, 6, 5, 0.72);
+  border: 1px solid rgba(255, 226, 166, 0.35);
+  font-family: var(--serif);
+  font-size: 21.6px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #ffe2a6;
+  white-space: nowrap;
+}
+
+.fall-start-btn {
+  padding: 14px 46px;
+  border: 1px solid #fff0c8;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe9b3, #d9a94e);
+  color: #5c120e;
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.35),
+    0 0 28px rgba(255, 214, 130, 0.42);
+  animation: btn-pulse 1.1s ease-in-out infinite alternate;
+  transition: transform 0.12s ease;
+}
+
+.fall-start-btn:active {
+  transform: scale(0.97);
+}
+
+.fall-ready-hint {
+  margin: 0;
+  font-size: 16.8px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .fall-tip {
   position: absolute;
   left: 50%;
@@ -3081,6 +4242,109 @@ onBeforeUnmount(() => {
   color: #f6e9d2;
 }
 
+.sheep-caught {
+  font-family: var(--serif);
+  font-size: 21.6px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffe2a6;
+  white-space: nowrap;
+}
+
+.sheep-ready-flock {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  z-index: 2;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 70px;
+  pointer-events: none;
+}
+
+.flock-sheep {
+  display: block;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.4));
+  animation: flock-bob 1.4s ease-in-out infinite alternate;
+}
+
+.flock-sheep:nth-child(2) {
+  animation-delay: 0.3s;
+}
+
+.flock-sheep:nth-child(3) {
+  animation-delay: 0.6s;
+}
+
+@keyframes flock-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-10px);
+  }
+}
+
+/* 第 4 关「待开始」画面：朱红描金按钮，与第 3 关的金色按钮区分 */
+.sheep-ready {
+  position: absolute;
+  left: 50%;
+  top: 178px;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  text-align: center;
+}
+
+.sheep-ready-eyebrow {
+  margin: 0;
+  padding: 5px 22px;
+  border-radius: 999px;
+  background: rgba(70, 10, 8, 0.82);
+  border: 1px solid rgba(255, 170, 120, 0.55);
+  font-family: var(--serif);
+  font-size: 21.6px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #ffd9a8;
+  white-space: nowrap;
+}
+
+.sheep-start-btn {
+  padding: 14px 46px;
+  border: 2px solid #ffe2a6;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #e0483a, #8f1713);
+  color: #fff3d0;
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  text-shadow: 0 2px 0 rgba(60, 8, 6, 0.55);
+  box-shadow:
+    0 12px 26px rgba(0, 0, 0, 0.38),
+    0 0 28px rgba(255, 120, 90, 0.42);
+  animation: btn-pulse 1.1s ease-in-out infinite alternate;
+  transition: transform 0.12s ease;
+}
+
+.sheep-start-btn:active {
+  transform: scale(0.97);
+}
+
+.sheep-ready-hint {
+  margin: 0;
+  font-size: 16.8px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .trick-sheep-run {
   position: absolute;
   left: 0;
@@ -3094,6 +4358,16 @@ onBeforeUnmount(() => {
   filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.45));
 }
 
+.trick-sheep-run.ready {
+  cursor: default;
+  pointer-events: none;
+}
+
+.trick-sheep-run.ready .sheep-body {
+  animation: none;
+}
+
+.trick-sheep-run.waiting,
 .trick-sheep-run.delivering {
   cursor: default;
   pointer-events: none;
@@ -3122,6 +4396,7 @@ onBeforeUnmount(() => {
 }
 
 .trick-sheep-run.caught .sheep-body,
+.trick-sheep-run.waiting .sheep-body,
 .trick-sheep-run.delivering .sheep-body,
 .trick-sheep-run.done .sheep-body {
   animation: none;
