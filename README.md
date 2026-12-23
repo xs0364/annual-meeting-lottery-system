@@ -77,16 +77,16 @@ services/api/.venv/Scripts/python services/api/scripts/import_roster.py "path/to
 分别在三个终端运行：
 
 ```bash
-npm run dev:api      # 后端 http://localhost:8100
-npm run dev:screen   # 大屏 http://localhost:5173
-npm run dev:h5       # 手机端 http://localhost:5174
+npm run dev:api      # 后端 http://localhost:18100
+npm run dev:screen   # 大屏 http://localhost:15173
+npm run dev:h5       # 手机端 http://localhost:15174
 ```
 
 访问地址：
 
-- 大屏：`http://localhost:5173/`
-- 总控台：`http://localhost:5173/control`
-- 手机端：`http://localhost:5174/?e=NH2027`（活动代码默认 `NH2027`）
+- 大屏：`http://localhost:15173/`
+- 总控台：`http://localhost:15173/control`
+- 手机端：`http://localhost:15174/?e=NH2027`（活动代码默认 `NH2027`）
 
 > 局域网其它设备访问时，把 `localhost` 换成电脑的局域网 IP；H5 配置中的地址可参考 README 下方环境变量。
 
@@ -94,8 +94,8 @@ npm run dev:h5       # 手机端 http://localhost:5174
 
 ```bash
 npm run build
-npm run preview:screen   # http://localhost:5173
-npm run preview:h5       # http://localhost:5174
+npm run preview:screen   # http://localhost:15173
+npm run preview:h5       # http://localhost:15174
 ```
 
 Windows 下也可以运行 `start-prod.bat` 一次性启动 API、大屏与手机端预览。
@@ -114,7 +114,7 @@ Windows 下也可以运行 `start-prod.bat` 一次性启动 API、大屏与手�
 | `HOST_ID` / `PRESENTER_ID` | `host` / `presenter` | 主持人 / 颁奖嘉宾在花名册中的员工 ID |
 | `HOST_NAME` / `PRESENTER_NAME` | `HOST` / `GUEST` | 未匹配到名单时的主持人 / 颁奖嘉宾显示名 |
 | `LOTTERY_EXCLUDED` | 空 | 不参与抽奖的额外人员（逗号分隔，支持工号 / 英文名 / 中文名） |
-| `H5_PORT` / `H5_BASE_URL` | `5174` / 自动局域网地址 | 手机端端口与二维码地址 |
+| `H5_PORT` / `H5_BASE_URL` | `15174` / 自动局域网地址 | 手机端端口与二维码地址 |
 
 奖项、数量、奖品清单、头像与小羊主题色也都在 `services/api/app/config.py` 中调整，可直接改成自己的年会奖品。
 

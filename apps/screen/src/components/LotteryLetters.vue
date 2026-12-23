@@ -2014,9 +2014,9 @@ onBeforeUnmount(() => {
   background: #fff6dc;
   color: #6f110e;
   font-family: var(--serif);
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 700;
-  line-height: 19px;
+  line-height: 22.8px;
   letter-spacing: 0.02em;
   white-space: nowrap;
   box-shadow: 0 5px 12px rgba(0, 0, 0, 0.35);
@@ -2052,7 +2052,7 @@ onBeforeUnmount(() => {
 
 .slot-ch {
   font-family: var(--serif);
-  font-size: 56px;
+  font-size: 67.2px;
   font-weight: 900;
   line-height: 1;
   color: #fff3d0;
@@ -2060,7 +2060,7 @@ onBeforeUnmount(() => {
 }
 
 .slots.many .slot-ch {
-  font-size: 44px;
+  font-size: 52.8px;
 }
 
 .slot.fresh {
@@ -2112,7 +2112,7 @@ onBeforeUnmount(() => {
 .eyebrow {
   margin: 0;
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.32em;
   color: var(--gold);
 }
@@ -2140,7 +2140,7 @@ onBeforeUnmount(() => {
 
 .charge-label {
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   font-weight: 700;
   letter-spacing: 0.14em;
   color: #fbf1dc;
@@ -2148,7 +2148,7 @@ onBeforeUnmount(() => {
 
 .charge-pct {
   font-family: var(--serif);
-  font-size: 34px;
+  font-size: 40.8px;
   font-weight: 900;
   color: var(--gold-2);
   font-variant-numeric: tabular-nums;
@@ -2183,7 +2183,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 14px;
   margin-top: 12px;
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
@@ -2221,7 +2221,7 @@ onBeforeUnmount(() => {
   top: 2px;
   z-index: 4;
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 900;
   color: #ffe8b0;
   text-shadow: 0 0 14px rgba(255, 200, 90, 0.9);
@@ -2260,7 +2260,7 @@ onBeforeUnmount(() => {
   background: #fff6dc;
   color: #6f110e;
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   font-weight: 700;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -2287,7 +2287,7 @@ onBeforeUnmount(() => {
 
 .key-tease {
   margin: 6px 0 0;
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.05em;
   color: rgba(255, 236, 190, 0.85);
 }
@@ -2337,7 +2337,7 @@ onBeforeUnmount(() => {
 
 .charge-orb span {
   font-family: var(--serif);
-  font-size: 50px;
+  font-size: 60px;
   font-weight: 900;
   color: #ffe8b0;
 }
@@ -2393,7 +2393,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, #ffeab6, #d9a94e);
   color: #5c120e;
   font-family: var(--serif);
-  font-size: 21px;
+  font-size: 25.2px;
   font-weight: 800;
   letter-spacing: 0.03em;
   line-height: 1.2;
@@ -2495,7 +2495,7 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   background: linear-gradient(180deg, #ffeab6, #d9a94e);
   font-family: var(--serif);
-  font-size: 38px;
+  font-size: 45.6px;
   font-weight: 900;
   line-height: 1;
   color: #5c120e;
@@ -2515,7 +2515,7 @@ onBeforeUnmount(() => {
   background: #fff6dc;
   color: #6f110e;
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   font-weight: 700;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -2557,7 +2557,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(255, 226, 166, 0.5);
   border-radius: 999px;
   background: rgba(30, 6, 5, 0.75);
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.1em;
   color: #ffe2a6;
   white-space: nowrap;
@@ -2570,7 +2570,7 @@ onBeforeUnmount(() => {
 .key-copy h3 {
   margin: 4px 0 0;
   font-family: var(--serif);
-  font-size: 32px;
+  font-size: 38.4px;
   letter-spacing: 0.12em;
   color: #fbf1dc;
 }
@@ -2629,7 +2629,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: linear-gradient(160deg, #ffe8b0, #c8923a);
   font-family: var(--serif);
-  font-size: 34px;
+  font-size: 40.8px;
   font-weight: 900;
   color: #6f110e;
 }
@@ -2697,7 +2697,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, #ffe9b3, #d9a94e);
   color: #5c120e;
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 21.6px;
   font-weight: 700;
   letter-spacing: 0.1em;
   cursor: pointer;
@@ -2760,7 +2760,7 @@ onBeforeUnmount(() => {
   background: rgba(74, 16, 12, 0.55);
   color: #fff1d2;
   font-family: var(--sans);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -2773,7 +2773,7 @@ onBeforeUnmount(() => {
   border-color: rgba(255, 214, 130, 0.55);
   color: #ffe8b0;
   font-style: italic;
-  font-size: 19px;
+  font-size: 22.8px;
 }
 
 .fall-item.kind-domain {
@@ -2781,7 +2781,7 @@ onBeforeUnmount(() => {
   border-color: #fff6dc;
   color: #5c120e;
   font-family: var(--mono, monospace);
-  font-size: 22px;
+  font-size: 26.4px;
   font-weight: 800;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38), 0 0 20px rgba(255, 214, 130, 0.55);
 }
@@ -2813,7 +2813,7 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -50%);
   z-index: 4;
   font-family: var(--serif);
-  font-size: clamp(30px, 2.2vw, 42px);
+  font-size: clamp(36px, 2.6vw, 50.4px);
   font-weight: 900;
   letter-spacing: 0.22em;
   line-height: 1.1;
@@ -2831,7 +2831,7 @@ onBeforeUnmount(() => {
   right: 2.5%;
   top: 16%;
   z-index: 5;
-  font-size: 16px;
+  font-size: 19.2px;
   padding: 5px 16px;
   white-space: nowrap;
   animation: bubble-pop-right 0.35s cubic-bezier(0.22, 1.5, 0.36, 1);
@@ -2869,7 +2869,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: rgba(30, 6, 5, 0.72);
   border: 1px solid rgba(255, 226, 166, 0.35);
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.1em;
   color: var(--gold-2);
   white-space: nowrap;
@@ -2900,7 +2900,7 @@ onBeforeUnmount(() => {
 .fall-roll.phase-tease .roll-letter {
   width: 120px;
   height: 120px;
-  font-size: 66px;
+  font-size: 79.2px;
   border-width: 2px;
 }
 
@@ -2998,7 +2998,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: radial-gradient(circle at 50% 36%, #e84336, #7a130f 76%);
   font-family: var(--serif);
-  font-size: 88px;
+  font-size: 105.6px;
   font-weight: 900;
   line-height: 1;
   color: #fff3d0;
@@ -3023,7 +3023,7 @@ onBeforeUnmount(() => {
 .fall-roll p {
   margin: 0;
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   letter-spacing: 0.12em;
   color: var(--gold-2);
   white-space: nowrap;
@@ -3054,7 +3054,7 @@ onBeforeUnmount(() => {
 
 .sheep-timer {
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #ffe2a6;
@@ -3076,7 +3076,7 @@ onBeforeUnmount(() => {
 }
 
 .sheep-hint {
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.06em;
   color: #f6e9d2;
 }
@@ -3150,7 +3150,7 @@ onBeforeUnmount(() => {
   border-radius: 14px;
   background: linear-gradient(180deg, #ffe9b3, #d9a94e);
   font-family: var(--serif);
-  font-size: 44px;
+  font-size: 52.8px;
   font-weight: 900;
   line-height: 1;
   color: #5c120e;
@@ -3170,7 +3170,7 @@ onBeforeUnmount(() => {
   background: #fff6dc;
   color: #6f110e;
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   font-weight: 700;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -3219,7 +3219,7 @@ onBeforeUnmount(() => {
 
 .await-eyebrow {
   margin: 0;
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.24em;
   color: var(--gold);
 }
@@ -3227,7 +3227,7 @@ onBeforeUnmount(() => {
 .await-click h3 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 46px;
+  font-size: 55.2px;
   font-weight: 900;
   letter-spacing: 0.16em;
   color: #fff3d0;
@@ -3236,7 +3236,7 @@ onBeforeUnmount(() => {
 
 .await-sub {
   margin: 0;
-  font-size: 17px;
+  font-size: 20.4px;
   letter-spacing: 0.1em;
   color: var(--muted);
 }
@@ -3244,7 +3244,7 @@ onBeforeUnmount(() => {
 .await-tease {
   margin: 0;
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.06em;
   color: rgba(255, 226, 166, 0.88);
 }
@@ -3257,7 +3257,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, #ffe9b3, #d9a94e);
   color: #5c120e;
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 21.6px;
   font-weight: 700;
   animation: btn-pulse 1.1s ease-in-out infinite alternate;
 }
@@ -3308,7 +3308,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(160deg, #b92d24, #7a130f);
   border: 1px solid #ffe2a6;
   font-family: var(--serif);
-  font-size: 36px;
+  font-size: 43.2px;
   font-weight: 900;
   color: #fff1d0;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
@@ -3316,7 +3316,7 @@ onBeforeUnmount(() => {
 
 .winner-name {
   font-family: var(--serif);
-  font-size: clamp(64px, 8vw, 110px);
+  font-size: clamp(76.8px, 9.6vw, 132px);
   font-weight: 900;
   line-height: 1.05;
   letter-spacing: 0.06em;
@@ -3328,7 +3328,7 @@ onBeforeUnmount(() => {
 }
 
 .winner-name.long {
-  font-size: clamp(44px, 5.6vw, 76px);
+  font-size: clamp(52.8px, 6.7vw, 91.2px);
 }
 
 @keyframes name-reveal {
@@ -3344,7 +3344,7 @@ onBeforeUnmount(() => {
 
 .winner-sub {
   margin: 0;
-  font-size: 18px;
+  font-size: 21.6px;
   letter-spacing: 0.14em;
   color: var(--muted);
 }
@@ -3357,7 +3357,7 @@ onBeforeUnmount(() => {
   z-index: 9;
   transform: translate(-50%, -50%);
   font-family: var(--serif);
-  font-size: 240px;
+  font-size: 288px;
   font-weight: 900;
   line-height: 1;
   color: #fff3d0;

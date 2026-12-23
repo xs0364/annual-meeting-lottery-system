@@ -82,7 +82,7 @@ function measureFling(id: number) {
   const cr = card.getBoundingClientRect()
   const scale = cr.width / (card.offsetWidth || cr.width) || 1
   const ir = itemEl.getBoundingClientRect()
-  const fontPx = parseFloat(getComputedStyle(itemEl).fontSize || '27') * scale
+  const fontPx = parseFloat(getComputedStyle(itemEl).fontSize || '32') * scale
   flingTarget = { x: ir.left + ir.width / 2, y: ir.top + ir.height / 2 }
   flingStyle.value = {
     x: flingTarget.x,
@@ -1154,7 +1154,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 18px;
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.1em;
   color: var(--muted);
 }
@@ -1174,7 +1174,7 @@ watch(
   background: rgba(66, 12, 10, 0.7);
   color: var(--gold-2);
   font-family: var(--serif);
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.08em;
   cursor: pointer;
 }
@@ -1269,14 +1269,14 @@ watch(
 }
 
 .card-tag {
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.22em;
   color: #8a5a1e;
 }
 
 .prize-item {
   font-family: var(--serif);
-  font-size: 27px;
+  font-size: 32.4px;
   line-height: 1.35;
   letter-spacing: 0.02em;
   color: var(--red);
@@ -1295,7 +1295,7 @@ watch(
   border: 1px solid rgba(201, 150, 60, 0.75);
   background: rgba(169, 118, 31, 0.12);
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 21.6px;
   font-weight: 700;
   letter-spacing: 0.16em;
   color: #8a2519;
@@ -1304,7 +1304,7 @@ watch(
 
 .prize-sub em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.08em;
   color: #8a5a1e;
 }
@@ -1317,7 +1317,7 @@ watch(
   height: 100%;
   box-sizing: border-box;
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   letter-spacing: 0.28em;
   color: rgba(138, 90, 30, 0.42);
 }
@@ -1561,7 +1561,7 @@ watch(
   left: 0;
   top: 0;
   font-family: var(--serif);
-  font-size: 27px;
+  font-size: 32.4px;
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: 0.02em;
@@ -1599,7 +1599,7 @@ watch(
   background: var(--red);
   color: var(--paper);
   font-family: var(--serif);
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.14em;
   white-space: nowrap;
 }
@@ -1612,7 +1612,7 @@ watch(
   background: var(--red);
   color: var(--paper);
   font-family: var(--serif);
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.12em;
   transform: rotate(4deg);
 }
@@ -1687,14 +1687,14 @@ watch(
 
 .flip-word {
   font-family: var(--serif);
-  font-size: 38px;
+  font-size: 45.6px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.1em;
 }
 
 .flip-front small {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: rgba(251, 241, 220, 0.75);
 }
@@ -1710,7 +1710,7 @@ watch(
 
 .flip-back b {
   font-family: var(--serif);
-  font-size: 32px;
+  font-size: 38.4px;
   line-height: 1.1;
   letter-spacing: 0.06em;
 }
@@ -1720,7 +1720,7 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   color: #8a5a1e;
 }
@@ -1764,7 +1764,7 @@ watch(
 
 .connect-hint {
   margin: 0;
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.12em;
   color: var(--muted);
 }

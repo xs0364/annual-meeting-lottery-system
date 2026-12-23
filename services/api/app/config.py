@@ -10,6 +10,19 @@ DB_PATH = DATA_DIR / "nianhui.db"
 
 def _lan_ip() -> str:
     """Pick the venue/office LAN address, skipping proxy TUN, WSL and VirtualBox host-only NICs."""
+    skip = ("127.", "169.254.", "198.18.", "198.19.", "192.168.56.")
+    # 优先用默认路由所在网卡的真实地址（切换 WiFi 后立即反映，不依赖主机名解析缓存）
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("8.8.8.8", 80))
+            ip = probe.getsockname()[0]
+        finally:
+            probe.close()
+        if ip and not ip.startswith(skip):
+            return ip
+    except OSError:
+        pass
     try:
         infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
         ips: list[str] = []
@@ -17,7 +30,6 @@ def _lan_ip() -> str:
             ip = info[4][0]
             if ip not in ips:
                 ips.append(ip)
-        skip = ("127.", "169.254.", "198.18.", "198.19.", "192.168.56.")
         usable = [ip for ip in ips if not ip.startswith(skip)]
         for prefix in ("192.168.", "10.", "172."):
             for ip in usable:
@@ -28,9 +40,17 @@ def _lan_ip() -> str:
     return "127.0.0.1"
 
 
+def h5_base_url() -> str:
+    """二维码/H5 地址每次实时计算，切换 WiFi 后刷新页面即可拿到新 IP，无需重启后端。"""
+    override = os.getenv("H5_BASE_URL")
+    if override:
+        return override
+    return f"http://{_lan_ip()}:{H5_PORT}"
+
+
 EVENT_CODE = os.getenv("EVENT_CODE", "NH2027")
-H5_PORT = int(os.getenv("H5_PORT", "5174"))
-H5_BASE_URL = os.getenv("H5_BASE_URL", f"http://{_lan_ip()}:{H5_PORT}")
+H5_PORT = int(os.getenv("H5_PORT", "15174"))
+H5_BASE_URL = h5_base_url()
 
 EVENT = {
     "code": EVENT_CODE,

@@ -64,15 +64,42 @@ const FIXED_GRASS = [
   { frac: 0.34, lane: 2 },
   { frac: 0.68, lane: 8 },
 ]
-// 固定草丛旁的吃草站位（相对草丛左上角的偏移，围绕草丛一小圈）
-const EAT_SLOTS = [
-  { dx: -15, dy: 6 },
-  { dx: -46, dy: 20 },
-  { dx: 14, dy: 22 },
-  { dx: -34, dy: -10 },
-  { dx: 4, dy: -8 },
-  { dx: -24, dy: 34 },
+// 四条竖向滚动草丛带也是吃草点（各安排 2~3 只小羊在带子旁吃草）
+const ROLLING_GRASS_SPOTS = [
+  { frac: GRASS_BELTS[0].frac, lane: 1, rolling: true },
+  { frac: GRASS_BELTS[1].frac, lane: 4, rolling: true },
+  { frac: GRASS_BELTS[2].frac, lane: 7, rolling: true },
+  { frac: GRASS_BELTS[3].frac, lane: 10, rolling: true },
 ]
+// 全部 6 个吃草点（2 处固定草丛 + 4 条滚动草丛带），按从左到右排列
+const GRAZING_SPOTS = [
+  ROLLING_GRASS_SPOTS[0],
+  { ...FIXED_GRASS[0] },
+  ROLLING_GRASS_SPOTS[1],
+  ROLLING_GRASS_SPOTS[2],
+  { ...FIXED_GRASS[1] },
+  ROLLING_GRASS_SPOTS[3],
+].sort((a, b) => a.frac - b.frac)
+// 每场吃草小羊数量：12~15 只
+const GRAZER_MIN = 12
+const GRAZER_MAX = 15
+const GRAZER_PER_SPOT_MAX = 4 // 与 EAT_SLOTS（草丛四个方向各 1 只）一致，保证每只羊都贴着草丛
+// 第二条滚动草丛在 GRAZING_SPOTS（按 frac 从左到右排序）里的下标
+const SECOND_BELT_SPOT = GRAZING_SPOTS.findIndex(
+  (g) => (g as { rolling?: boolean }).rolling && Math.abs(g.frac - GRASS_BELTS[1].frac) < 1e-6,
+)
+// 吃草站位（羊脸中心相对草丛中心的偏移）：从草丛左 / 右 / 上 / 下四个方向贴上去，
+// 羊和草坐标真实重合（不再离草很远“凭空吃草”），同一丛草最多 4 只，各占一个方向不重叠。
+const EAT_SLOTS = [
+  { ox: -34, oy: 0 }, // 左侧
+  { ox: 34, oy: 0 }, // 右侧
+  { ox: 0, oy: -28 }, // 上方
+  { ox: 0, oy: 28 }, // 下方
+]
+// 滚动草丛滚到进度超过该值（快滑出赛道 / 淡出）就视为“草跑没了”，小羊停止吃草继续往前跑
+const TUFT_GONE_PROGRESS = 0.96
+// 第二条滚动草丛（GRASS_BELTS[1]，自下往上滚）至少安排 4 只小羊跟着吃
+const SECOND_BELT_MIN_GRAZERS = 4
 const ZONE_CHEERS = [
   '加油！冲呀！',
   '小羊快跑！',
@@ -115,6 +142,9 @@ const speechText = ref('')
 const speechKey = ref(0)
 const countdownText = ref('')
 const announced = ref(0)
+const announceToast = ref<{ name: string; item: string; avatarKey: string; key: number } | null>(null)
+let announceToastSeq = 0
+let announceToastTimer = 0
 const crossed = ref(0) // 已冲过终点、进入 22 位榜单的人数（按冲线顺序动态填充）
 const tripped = ref<Record<number, boolean>>({})
 const racerBubbles = ref<Record<number, string>>({})
@@ -132,9 +162,53 @@ let raceOver = false // 比赛结束后 5 秒内结束啦啦队所有发言
 const timers: number[] = []
 const trackSize = { w: 1200, h: 460 }
 
-type Grass = { id: number; frac: number; lane: number; x: number; y: number }
+type Grass = {
+  id: number
+  frac: number
+  lane: number
+  rolling?: boolean
+  belt: number // 滚动草丛带下标；固定草丛为 -1
+  x: number
+  y: number
+}
 const grasses = ref<Grass[]>([])
+// 固定草丛需要单独渲染（滚动草丛带自带滚动的草丛，只需把它当吃草点）
+const fixedGrasses = computed(() => grasses.value.filter((g) => !g.rolling))
 const belts = GRASS_BELTS
+// 滚动草丛的 DOM 引用，用来读取它当前滚动到的真实 y 位置，让吃草小羊跟着动
+const beltTuftEls = new Map<number, HTMLElement>()
+let tuftAnimStart = 0
+function setBeltTuftRef(beltIndex: number, el: unknown) {
+  if (el instanceof HTMLElement) beltTuftEls.set(beltIndex, el)
+  else beltTuftEls.delete(beltIndex)
+}
+/** 滚动草丛（.belt-tuft，高 27px）当前状态：顶部 y（相对赛道顶部）与沿滚动方向的进度 0→1 */
+function rollingTuftState(beltIndex: number): { top: number; progress: number } | null {
+  const b = belts[beltIndex]
+  if (!b) return null
+  const durMs = Math.max(100, b.dur * 1000)
+  const el = beltTuftEls.get(beltIndex)
+  let ct: number | null = null
+  if (el && typeof el.getAnimations === 'function') {
+    const anim = el.getAnimations()[0]
+    if (anim && typeof anim.currentTime === 'number') ct = anim.currentTime
+  }
+  if (ct == null) ct = performance.now() - (tuftAnimStart || performance.now())
+  // 负的 animation-delay 相当于动画已提前播放 |delay| 毫秒；up 的带子是 animation-direction: reverse
+  let p = ((ct - b.delay * 1000) / durMs) % 1
+  if (p < 0) p += 1
+  if (b.up) p = 1 - p
+  return { top: -32 + p * (trackSize.h + 32), progress: p }
+}
+/** 跟随滚动草丛的吃草目标 y：草丛中心与羊脸中心重合（按站位方向贴住草丛） */
+function rollingGrazeY(g: Grass, v: Visual): number | null {
+  if (!g.rolling || g.belt < 0) return null
+  const st = rollingTuftState(g.belt)
+  if (!st) return null
+  const slot = EAT_SLOTS[v.eatSlot % EAT_SLOTS.length]
+  // 草丛中心 = top + 13.5；羊脸中心 = dispY + 28.5；限制在赛道内不被裁切
+  return Math.max(2, Math.min(trackSize.h - 48, st.top + 13.5 + slot.oy - 28.5 + v.eatJy))
+}
 
 type Visual = {
   progress: number
@@ -158,6 +232,9 @@ type Visual = {
   // 吃草节目效果
   eatGrass: number
   eatSlot: number
+  eatJx: number
+  eatJy: number
+  lastTuftP: number
   eatLinger: boolean
   grazing: boolean
   hasEaten: boolean
@@ -383,49 +460,69 @@ function setRacerBubble(id: number, text: string, ms = 1300) {
 
 function initVisuals() {
   visuals.clear()
-  // 两丛固定草丛（吃草点）；另外四条滚动带上的草丛只是草坪景致
-  const gs: Grass[] = FIXED_GRASS.map((g, id) => ({ id, frac: g.frac, lane: g.lane, x: 0, y: 0 }))
+  // 6 个吃草点：两丛固定草丛 + 四条滚动草丛带
+  const gs: Grass[] = GRAZING_SPOTS.map((g, id) => ({
+    id,
+    frac: g.frac,
+    lane: g.lane,
+    rolling: !!(g as { rolling?: boolean }).rolling,
+    belt: (g as { rolling?: boolean }).rolling
+      ? GRASS_BELTS.findIndex((b) => Math.abs(b.frac - g.frac) < 1e-6)
+      : -1,
+    x: 0,
+    y: 0,
+  }))
   grasses.value = gs
   const list = racers.value
   const endT = props.race?.endTime ?? 20
   // 吃草演员只从无缘前 22 名的落后小羊里挑：不影响冲线/榜单，也不用超速追回
   const pool = list.filter((r) => r.finishTime > endT + 0.3).sort(() => Math.random() - 0.5)
-  const slotUsed = [0, 0]
-  const takeSlot = (gi: number) => slotUsed[gi]++
   const grazers = new Map<number, { grass: number; slot: number; linger: boolean }>()
-  // 两只慢羊：各守一丛，比赛结束仍一直吃草说话
-  // 守第二丛（靠后约 68% 处）的羊要保证在比赛结束前能走到草丛，不能挑最慢的那几只
-  const linger: RaceRacer[] = []
-  const rest = [...pool]
-  const first = rest.shift()
-  if (first) linger.push(first)
-  const maxT1 = (endT - 2) / FIXED_GRASS[1].frac
-  const idx1 = rest.findIndex((r) => r.finishTime <= maxT1)
-  if (idx1 >= 0) {
-    linger.push(rest[idx1])
-    rest.splice(idx1, 1)
-  }
-  linger.forEach((r, i) => {
-    const gi = i % gs.length
-    grazers.set(r.id, { grass: gi, slot: takeSlot(gi), linger: true })
+  // 每场随机 12~15 只吃草小羊（落后小羊不够时按实际数量），随机分配到 6 个吃草点（2 固定 + 4 滚动），
+  // 其中第二条滚动草丛保底 4 只跟着草丛来回滚动吃草；全部一直吃到比赛结束。
+  const spotUsed: number[] = gs.map(() => 0)
+  // 每个吃草点的站位顺序随机打乱：同一丛草旁的几只羊随机占不同远/近、上/下位置
+  const slotQueues: number[][] = gs.map(() => {
+    const arr = EAT_SLOTS.map((_, i) => i)
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[arr[i], arr[j]] = [arr[j], arr[i]]
+    }
+    return arr
   })
-  // 几只中途吃草再追上去的小羊（保证能在比赛结束前吃完）
-  const regCount = [0, 0]
-  let picked = 0
-  for (const r of rest) {
-    if (picked >= 5) break
-    const order = regCount[0] <= regCount[1] ? [0, 1] : [1, 0]
-    let gi = -1
-    for (const cand of order) {
-      if (FIXED_GRASS[cand].frac * r.finishTime + 5 < endT) {
-        gi = cand
-        break
+  const takeSlot = (gi: number) => slotQueues[gi].pop() ?? 0
+  const targetCount = Math.min(
+    pool.length,
+    GRAZER_MIN + Math.floor(Math.random() * (GRAZER_MAX - GRAZER_MIN + 1)),
+  )
+  // 1) 先把第二条滚动草丛的名额凑够（至少 4 只，能在这只羊冲线前赶到才安排）
+  if (SECOND_BELT_SPOT >= 0) {
+    const forced = Math.min(SECOND_BELT_MIN_GRAZERS, GRAZER_PER_SPOT_MAX)
+    for (const r of pool) {
+      if (spotUsed[SECOND_BELT_SPOT] >= forced || grazers.size >= targetCount) break
+      if (gs[SECOND_BELT_SPOT].frac * r.finishTime + 5 < endT) {
+        grazers.set(r.id, {
+          grass: SECOND_BELT_SPOT,
+          slot: takeSlot(SECOND_BELT_SPOT),
+          linger: true,
+        })
+        spotUsed[SECOND_BELT_SPOT] += 1
       }
     }
-    if (gi < 0) continue
-    grazers.set(r.id, { grass: gi, slot: takeSlot(gi), linger: false })
-    regCount[gi] += 1
-    picked += 1
+  }
+  // 2) 其余名额随机均衡分配到各个吃草点（优先选当前羊最少的草丛，再在并列里随机）
+  for (const r of pool) {
+    if (grazers.size >= targetCount) break
+    if (grazers.has(r.id)) continue
+    const cands = gs
+      .map((g, gi) => ({ g, gi }))
+      .filter(({ g, gi }) => spotUsed[gi] < GRAZER_PER_SPOT_MAX && g.frac * r.finishTime + 5 < endT)
+    if (!cands.length) continue
+    const minUsed = Math.min(...cands.map((c) => spotUsed[c.gi]))
+    const best = cands.filter((c) => spotUsed[c.gi] === minUsed)
+    const chosen = best[Math.floor(Math.random() * best.length)]
+    grazers.set(r.id, { grass: chosen.gi, slot: takeSlot(chosen.gi), linger: true })
+    spotUsed[chosen.gi] += 1
   }
   const laneTotals: number[] = Array(LANES).fill(0)
   racers.value.forEach((_, i) => {
@@ -459,6 +556,10 @@ function initVisuals() {
       nextTalkAt: 3.0 + Math.random() * 4.0,
       eatGrass: g ? g.grass : -1,
       eatSlot: g ? g.slot : 0,
+      // 每只吃草羊再带一点很小的随机偏移（保持羊脸仍压在草丛范围内）
+      eatJx: g ? Math.random() * 8 - 4 : 0,
+      eatJy: g ? Math.random() * 6 - 3 : 0,
+      lastTuftP: -1,
       eatLinger: g ? g.linger : false,
       grazing: false,
       hasEaten: false,
@@ -518,21 +619,40 @@ function updateRacers(t: number, dt: number) {
       v.nextGrassTalkAt = t + 0.2
     }
 
+    // 跟随滚动草丛的羊：草滚走（滑出赛道/换下一轮从起点出现）后就停止吃草、接着往前跑，
+    // 不会追到草丛重新出现的位置继续吃
+    if (v.grazing && g?.rolling && g.belt >= 0) {
+      const st = rollingTuftState(g.belt)
+      const wrapped = st != null && v.lastTuftP >= 0 && st.progress < v.lastTuftP - 0.5
+      if (!st || st.progress >= TUFT_GONE_PROGRESS || wrapped) {
+        v.grazing = false
+        v.atGrass = false
+        v.catchingUp = true
+        v.nextLaneAt = t + 0.4 + Math.random() * 0.8
+      } else {
+        v.lastTuftP = st.progress
+      }
+    }
+
     if (v.grazing && g) {
       const slot = EAT_SLOTS[v.eatSlot % EAT_SLOTS.length]
-      const tx = g.x + slot.dx
-      const ty = g.y + slot.dy
+      // 羊脸中心对准草丛中心：水平方向 g.x + 27（草丛中心）- 42（羊宽一半）+ 站位偏移
+      const tx = g.x - 15 + slot.ox + v.eatJx
+      // 滚动草丛上的羊：目标 y 跟着正在滚动的草丛实时移动；固定草丛用固定站位
+      const ty = rollingGrazeY(g, v) ?? g.y + 18 + slot.oy - 28.5 + v.eatJy
       // 以常规奔跑速度走到草丛站位，不闪现、不超速
       const walk = Math.max(42, Math.min(96, baseSpeed || 46))
       v.dispX = moveToward(v.dispX, tx, walk * dt)
-      v.dispY = moveToward(v.dispY, ty, 74 * dt)
+      // 跟随滚动草丛上下移动（220px/s 足以贴住草丛滚动速度，草丛回到起点时也能较快追上）
+      v.dispY = moveToward(v.dispY, ty, (g.rolling ? 220 : 74) * dt)
       const near = Math.abs(v.dispX - tx) < 1.5 && Math.abs(v.dispY - ty) < 1.5
       if (near && !v.atGrass) {
         v.atGrass = true
         if (!v.eatLinger) v.eatUntil = t + 2.6 + Math.random() * 2.2
       }
       if (v.atGrass && t > v.nextGrassTalkAt) {
-        v.nextGrassTalkAt = t + 1.5 + Math.random() * 1.2
+        // 吃草小羊变多（12~15 只）后适当拉长每只的说话间隔，避免气泡刷屏
+        v.nextGrassTalkAt = t + 3.2 + Math.random() * 3.6
         setRacerBubble(r.id, EAT_TALKS[Math.floor(Math.random() * EAT_TALKS.length)], 1400)
       }
       if (v.atGrass && !v.eatLinger && t >= v.eatUntil) {
@@ -729,6 +849,28 @@ async function playEnd() {
   await playAnnounce()
 }
 
+/** 每公布一位三等奖得主：屏幕正中弹出「恭喜 XXX 中了 <奖品名>」，随后向正上方漂浮淡出（2.5 秒） */
+function showAnnounceToast(w: LotteryParticipant) {
+  if (disposed) return
+  announceToastSeq += 1
+  const key = announceToastSeq
+  announceToast.value = {
+    name: w.lotteryName,
+    item: w.item || '',
+    avatarKey: w.avatarKey,
+    key,
+  }
+  window.clearTimeout(announceToastTimer)
+  announceToastTimer = window.setTimeout(() => {
+    if (announceToast.value?.key === key) announceToast.value = null
+  }, 2500)
+}
+
+function clearAnnounceToast() {
+  window.clearTimeout(announceToastTimer)
+  announceToast.value = null
+}
+
 async function playAnnounce() {
   const ws = props.winners
   for (let i = 0; i < ws.length; i++) {
@@ -739,6 +881,7 @@ async function playAnnounce() {
     showSpeech('presenter', text, dur + 700)
     await sleep(dur)
     announced.value = i + 1
+    showAnnounceToast(w)
     // 颁奖嘉宾念到这位中奖人、大屏榜单点亮公布：通知后端只给本人手机推全屏中奖页
     emit('reveal', w)
     if ((i + 1) % 4 === 0 && i < ws.length - 1) {
@@ -770,6 +913,8 @@ function endRace() {
   const endT = props.race?.endTime ?? raceT
   raceT = endT
   updateRacers(endT, 0.016)
+  // 比赛结束后滚动草丛仍在滚动：让跟着滚动草丛吃草的小羊继续同步上下移动
+  startPostRaceFollow()
   crossed.value = props.winners.length
   racerBubbles.value = {}
   tripped.value = {}
@@ -784,6 +929,44 @@ function endRace() {
   window.setTimeout(grassTalkTick, 300)
   clearSpeech()
   void playEnd()
+}
+
+let followRaf = 0
+let followLast = 0
+/** 赛后轻量循环：只更新“跟着滚动草丛”吃草的小羊，其它比赛逻辑照常停止 */
+function startPostRaceFollow() {
+  if (followRaf) return
+  followLast = performance.now()
+  const step = (now: number) => {
+    followRaf = 0
+    if (disposed) return
+    const dt = Math.min(0.05, (now - followLast) / 1000 || 0.016)
+    followLast = now
+    let any = false
+    for (const r of racers.value) {
+      const v = visuals.get(r.id)
+      if (!v || !v.grazing) continue
+      const g = v.eatGrass >= 0 ? grasses.value[v.eatGrass] : undefined
+      if (!g || !g.rolling || g.belt < 0) continue
+      const st = rollingTuftState(g.belt)
+      const wrapped = st != null && v.lastTuftP >= 0 && st.progress < v.lastTuftP - 0.5
+      if (!st || st.progress >= TUFT_GONE_PROGRESS || wrapped) {
+        // 草滚走了：停止吃草，留在原地不再追着新草丛跑
+        v.grazing = false
+        v.atGrass = false
+        placeRacer(r)
+        continue
+      }
+      v.lastTuftP = st.progress
+      const ty = rollingGrazeY(g, v)
+      if (ty == null) continue
+      v.dispY = moveToward(v.dispY, ty, 220 * dt)
+      placeRacer(r)
+      any = true
+    }
+    if (any && !disposed) followRaf = requestAnimationFrame(step)
+  }
+  followRaf = requestAnimationFrame(step)
 }
 
 function startShow() {
@@ -825,6 +1008,7 @@ function grassTalkTick() {
 
 onMounted(() => {
   nextTick(() => {
+    tuftAnimStart = performance.now()
     initVisuals()
     layoutAll()
     startShow()
@@ -854,10 +1038,13 @@ watch(
     if (!d) return
     disposed = true
     cancelAnimationFrame(rafId)
+    cancelAnimationFrame(followRaf)
+    followRaf = 0
     window.clearInterval(cheerTimer)
     for (const t of timers) window.clearTimeout(t)
     memberBubbles.value = {}
     clearSpeech()
+    clearAnnounceToast()
     countdownText.value = ''
     announced.value = props.winners.length
     crossed.value = props.winners.length
@@ -868,9 +1055,12 @@ watch(
 onBeforeUnmount(() => {
   disposed = true
   cancelAnimationFrame(rafId)
+  cancelAnimationFrame(followRaf)
+  followRaf = 0
   window.clearInterval(cheerTimer)
   window.clearInterval(grassTalkTimer)
   window.clearTimeout(speechTimer)
+  window.clearTimeout(announceToastTimer)
   for (const t of timers) window.clearTimeout(t)
   resizeObs?.disconnect()
 })
@@ -927,7 +1117,11 @@ onBeforeUnmount(() => {
               :style="{ left: b.frac * 100 + '%' }"
             >
               <div class="belt-track"></div>
-              <div class="belt-tuft" :style="{ animationDuration: b.dur + 's', animationDelay: b.delay + 's' }">
+              <div
+                class="belt-tuft"
+                :ref="(el) => setBeltTuftRef(i, el)"
+                :style="{ animationDuration: b.dur + 's', animationDelay: b.delay + 's' }"
+              >
                 <svg viewBox="0 0 60 40">
                   <ellipse cx="30" cy="35" rx="22" ry="4" fill="rgba(20,40,10,.35)" />
                   <g fill="none" stroke-linecap="round">
@@ -945,7 +1139,7 @@ onBeforeUnmount(() => {
           <!-- 两丛固定草丛：小羊在这里停下吃草 -->
           <div class="grasses">
             <div
-              v-for="g in grasses"
+              v-for="g in fixedGrasses"
               :key="g.id"
               class="grass-patch"
               :style="{ transform: `translate3d(${g.x}px, ${g.y}px, 0)` }"
@@ -1062,6 +1256,31 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+
+    <!-- 每公布一位三等奖得主：屏幕正中弹出喜报，随后向正上方漂浮淡出 -->
+    <div
+      v-if="announceToast"
+      :key="announceToast.key"
+      class="announce-toast"
+      role="status"
+      aria-live="polite"
+      :aria-label="`恭喜 ${announceToast.name} 中了 ${announceToast.item}`"
+    >
+      <div class="at-halo" aria-hidden="true"></div>
+      <div class="at-ring" aria-hidden="true"></div>
+      <i v-for="n in 12" :key="'at-spark-' + n" class="at-spark" :style="{ '--a': n }" aria-hidden="true"></i>
+      <div class="at-card">
+        <span class="at-ribbon">三等奖 · 恭喜中奖</span>
+        <span class="at-seal" aria-hidden="true">喜</span>
+        <div class="at-avatar" aria-hidden="true">
+          <SheepIcon :avatar="avatarOf(announceToast.avatarKey)" :size="84" />
+        </div>
+        <div class="at-copy">
+          <p class="at-line"><span>恭喜</span><b class="at-name">{{ announceToast.name }}</b><span>中了</span></p>
+          <p class="at-prize">{{ announceToast.item }}</p>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -1123,13 +1342,13 @@ onBeforeUnmount(() => {
 
 .host-id b {
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   letter-spacing: 0.06em;
   color: var(--gold-2);
 }
 
 .host-id span {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--muted);
 }
@@ -1177,7 +1396,7 @@ onBeforeUnmount(() => {
 .host-bubble-who {
   display: block;
   margin-bottom: 1px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.2em;
   color: #a9761f;
 }
@@ -1185,7 +1404,7 @@ onBeforeUnmount(() => {
 .host-bubble p {
   margin: 0;
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   line-height: 1.4;
   letter-spacing: 0.02em;
 }
@@ -1224,7 +1443,7 @@ onBeforeUnmount(() => {
 .disclaimer {
   flex: none;
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.12em;
   color: rgba(255, 239, 213, 0.72);
   white-space: nowrap;
@@ -1279,7 +1498,7 @@ onBeforeUnmount(() => {
   top: 50%;
   transform: translateY(-50%);
   font-family: var(--mono, monospace);
-  font-size: 10px;
+  font-size: 12px;
   color: rgba(255, 239, 213, 0.4);
 }
 
@@ -1472,9 +1691,9 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: rgba(40, 8, 6, 0.62);
   font-family: var(--serif);
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 700;
-  line-height: 17px;
+  line-height: 20.4px;
   letter-spacing: 0.02em;
   color: #fff4dc;
   white-space: nowrap;
@@ -1542,8 +1761,8 @@ onBeforeUnmount(() => {
   background: #fff6dc;
   color: #6f110e;
   font-family: var(--serif);
-  font-size: 14px;
-  line-height: 19px;
+  font-size: 16.8px;
+  line-height: 22.8px;
   white-space: nowrap;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
   z-index: 3;
@@ -1579,7 +1798,7 @@ onBeforeUnmount(() => {
   place-items: center;
   z-index: 6;
   font-family: var(--serif);
-  font-size: 190px;
+  font-size: 228px;
   font-weight: 900;
   color: #fff0c8;
   text-shadow:
@@ -1608,7 +1827,7 @@ onBeforeUnmount(() => {
   z-index: 6;
   padding: 6px 28px;
   font-family: var(--serif);
-  font-size: 26px;
+  font-size: 31.2px;
   font-weight: 700;
   letter-spacing: 0.24em;
   color: #6f110e;
@@ -1639,7 +1858,7 @@ onBeforeUnmount(() => {
 
 .eyebrow {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.3em;
   color: var(--gold);
 }
@@ -1647,26 +1866,26 @@ onBeforeUnmount(() => {
 .rp-head h2 {
   margin: 1px 0 0;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   letter-spacing: 0.12em;
   color: var(--paper);
 }
 
 .remain {
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
 
 .remain b {
   font-family: var(--serif);
-  font-size: 26px;
+  font-size: 31.2px;
   color: var(--gold-2);
   margin: 0 3px;
 }
 
 .remain small {
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--muted);
 }
 
@@ -1734,13 +1953,13 @@ onBeforeUnmount(() => {
 
 .rp-no {
   font-family: var(--mono, monospace);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--gold);
 }
 
 .rp-item {
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   color: #fbf1dc;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1749,7 +1968,7 @@ onBeforeUnmount(() => {
 
 .rp-item.dim {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.1em;
 }
 
@@ -1762,14 +1981,14 @@ onBeforeUnmount(() => {
 
 .rp-who b {
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   letter-spacing: 0.04em;
   color: var(--gold-2);
 }
 
 .rp-who em {
   font-style: normal;
-  font-size: 9px;
+  font-size: 10.8px;
   color: var(--muted);
 }
 
@@ -1803,13 +2022,13 @@ onBeforeUnmount(() => {
 
 .zone-head b {
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.08em;
   color: var(--gold-2);
 }
 
 .zone-head span {
-  font-size: 9px;
+  font-size: 10.8px;
   letter-spacing: 0.14em;
   color: var(--muted);
 }
@@ -1824,7 +2043,7 @@ onBeforeUnmount(() => {
 }
 
 .zone-empty {
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--muted);
   letter-spacing: 0.1em;
 }
@@ -1868,8 +2087,8 @@ onBeforeUnmount(() => {
 }
 
 .member-name {
-  font-size: 8px;
-  line-height: 11px;
+  font-size: 9.6px;
+  line-height: 13.2px;
   color: var(--muted);
   max-width: 42px;
   overflow: hidden;
@@ -1887,8 +2106,8 @@ onBeforeUnmount(() => {
   background: #fff6dc;
   color: #6f110e;
   font-family: var(--serif);
-  font-size: 11px;
-  line-height: 15px;
+  font-size: 13.2px;
+  line-height: 18px;
   white-space: nowrap;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
   pointer-events: none;
@@ -1925,5 +2144,254 @@ onBeforeUnmount(() => {
 
 .float-leave-active {
   display: none;
+}
+
+/* ---------- 三等奖逐位公布：屏幕正中弹出喜报 → 向正上方淡出（2.5s） ---------- */
+.announce-toast {
+  /* 大屏 .canvas 带 transform，fixed 相对 1920×1080 画布定位，正好是整屏正中 */
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 30;
+  pointer-events: none;
+  animation: announce-rise 2.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 金色旋转光芒：衬在喜报后方 */
+.at-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1120px;
+  height: 1120px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 221, 140, 0.55) 0deg 4deg,
+    rgba(255, 221, 140, 0) 4deg 13deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 0 17%, #000 36%, transparent 63%);
+  mask-image: radial-gradient(circle, transparent 0 17%, #000 36%, transparent 63%);
+  animation: at-spin 9s linear infinite;
+  opacity: 0.8;
+}
+
+/* 弹出瞬间向外扩散的金色光圈 */
+.at-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 320px;
+  height: 320px;
+  margin: -160px 0 0 -160px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 226, 156, 0.9);
+  box-shadow: 0 0 26px rgba(255, 214, 130, 0.7);
+  animation: at-ring 1s ease-out forwards;
+}
+
+.at-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: #ffe9a8;
+  box-shadow: 0 0 10px 3px rgba(255, 214, 130, 0.85);
+  transform: rotate(calc(var(--a) * 30deg)) translateY(-215px);
+  animation: at-spark-pulse 0.7s ease-in-out calc(var(--a) * -0.1s) infinite alternate;
+}
+
+.at-spark:nth-child(odd) {
+  transform: rotate(calc(var(--a) * 30deg)) translateY(-255px);
+  width: 5px;
+  height: 5px;
+}
+
+.at-card {
+  position: relative;
+  z-index: 2;
+  min-width: 920px;
+  max-width: 1580px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 40px 78px 34px;
+  border-radius: 14px;
+  border: 2px solid #ffe6a4;
+  background:
+    radial-gradient(620px 190px at 50% 0%, rgba(255, 214, 130, 0.3), transparent 72%),
+    linear-gradient(165deg, #aa2018 0%, #871610 48%, #5e0c09 100%);
+  box-shadow:
+    0 30px 84px rgba(0, 0, 0, 0.58),
+    0 0 74px rgba(255, 196, 90, 0.5),
+    inset 0 0 0 1px rgba(255, 244, 214, 0.28);
+}
+
+.at-card::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgba(255, 226, 160, 0.38);
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+.at-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: radial-gradient(420px 90px at 50% 100%, rgba(255, 190, 90, 0.16), transparent 75%);
+  pointer-events: none;
+}
+
+.at-ribbon {
+  position: absolute;
+  top: -27px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 48px;
+  white-space: nowrap;
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: #6f110e;
+  background: linear-gradient(180deg, #fff0c4, #e6b45c 55%, #c8903a);
+  border: 1px solid #fff6dc;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.38),
+    0 0 20px rgba(255, 214, 130, 0.45);
+}
+
+.at-seal {
+  position: absolute;
+  left: 28px;
+  top: 26px;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, #c6281f, #8e1611);
+  border: 1px solid rgba(255, 238, 200, 0.65);
+  color: #fff0cf;
+  font-family: var(--serif);
+  font-size: 35px;
+  font-weight: 900;
+  transform: rotate(-6deg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+}
+
+.at-avatar {
+  flex: none;
+  width: 116px;
+  height: 116px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff7e2, #f0d290 65%, #c8923a);
+  border: 3px solid #ffe9b0;
+  box-shadow:
+    0 0 0 5px rgba(255, 214, 130, 0.22),
+    0 10px 24px rgba(0, 0, 0, 0.38);
+}
+
+.at-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.at-line {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+  font-family: var(--serif);
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffeccb;
+  text-shadow: 0 2px 0 rgba(90, 10, 6, 0.8);
+}
+
+.at-name {
+  font-size: 68px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #ffd66e;
+  text-shadow:
+    0 3px 0 rgba(90, 10, 6, 0.85),
+    0 0 26px rgba(255, 196, 90, 0.6);
+}
+
+.at-prize {
+  margin: 10px 0 0;
+  white-space: nowrap;
+  font-family: var(--serif);
+  font-size: 56px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fff8e6;
+  text-shadow:
+    0 3px 0 rgba(90, 10, 6, 0.85),
+    0 0 28px rgba(255, 214, 130, 0.75);
+}
+
+@keyframes at-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes at-ring {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.6);
+  }
+}
+
+@keyframes at-spark-pulse {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes announce-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateY(26px) scale(0.72);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translateY(0) scale(1.05);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translateY(0) scale(1);
+  }
+  44% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateY(-430px) scale(1.02);
+  }
 }
 </style>

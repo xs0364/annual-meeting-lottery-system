@@ -211,7 +211,7 @@ const connectItems = computed(() => {
 
 .idle-eyebrow {
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.34em;
   color: var(--gold);
 }
@@ -219,7 +219,7 @@ const connectItems = computed(() => {
 .idle h2 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 46px;
+  font-size: 55.2px;
   letter-spacing: 0.14em;
   color: #fbf1dc;
 }
@@ -241,7 +241,7 @@ const connectItems = computed(() => {
 .prize-chip b {
   display: block;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   letter-spacing: 0.08em;
   color: var(--gold-2);
 }
@@ -249,7 +249,7 @@ const connectItems = computed(() => {
 .prize-chip span {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--muted);
 }
 
@@ -257,7 +257,7 @@ const connectItems = computed(() => {
   display: block;
   margin-top: 4px;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--gold);
 }
 
@@ -272,7 +272,7 @@ const connectItems = computed(() => {
 
 .eyebrow {
   margin: 0 0 2px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.3em;
   color: var(--gold);
 }
@@ -280,7 +280,7 @@ const connectItems = computed(() => {
 .lottery-head h1 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 46px;
+  font-size: 55.2px;
   letter-spacing: 0.14em;
   line-height: 1.1;
   color: #fbf1dc;
@@ -296,19 +296,19 @@ const connectItems = computed(() => {
 .method {
   padding: 4px 10px;
   border: 1px solid rgba(201, 150, 60, 0.45);
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.1em;
   color: var(--gold-2);
 }
 
 .meta b {
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   color: var(--gold-2);
 }
 
 .done {
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.12em;
   color: #9fc27f;
 }

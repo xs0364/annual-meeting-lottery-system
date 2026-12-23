@@ -82,7 +82,7 @@ const namesText = computed(() => props.winners.map((w) => w.lotteryName).join(' 
   background: var(--red);
   color: var(--paper);
   font-family: var(--serif);
-  font-size: 36px;
+  font-size: 43.2px;
   font-weight: 900;
   transform: rotate(-6deg);
   box-shadow: inset 0 0 0 1px rgba(247, 239, 223, 0.3);
@@ -91,7 +91,7 @@ const namesText = computed(() => props.winners.map((w) => w.lotteryName).join(' 
 .congrats {
   margin: 0;
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   letter-spacing: 0.5em;
   color: #a9761f;
 }
@@ -99,28 +99,28 @@ const namesText = computed(() => props.winners.map((w) => w.lotteryName).join(' 
 .celebration-card h2 {
   margin: 4px 0 2px;
   font-family: var(--serif);
-  font-size: 104px;
+  font-size: 124.8px;
   line-height: 1.05;
   letter-spacing: 0.08em;
   color: var(--red);
 }
 
 .celebration-card h2.multi {
-  font-size: 62px;
+  font-size: 74.4px;
   letter-spacing: 0.04em;
 }
 
 .prize {
   margin: 4px 0 0;
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 33.6px;
   letter-spacing: 0.16em;
   color: #6f4512;
 }
 
 .hint {
   margin: 20px 0 0;
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.2em;
   color: #a58c6b;
 }

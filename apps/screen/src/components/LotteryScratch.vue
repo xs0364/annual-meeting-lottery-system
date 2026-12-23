@@ -82,7 +82,7 @@ watch(allRevealed, (value) => {
 
 .scratch-hint {
   margin: 0;
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.14em;
   color: var(--muted);
 }

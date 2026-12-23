@@ -286,13 +286,13 @@ onBeforeUnmount(() => {
 
 .host-id b {
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   letter-spacing: 0.06em;
   color: var(--gold-2);
 }
 
 .host-id span {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--muted);
 }
@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
 .host-bubble-who {
   display: block;
   margin-bottom: 1px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.2em;
   color: #a9761f;
 }
@@ -348,7 +348,7 @@ onBeforeUnmount(() => {
 .host-bubble p {
   margin: 0;
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   line-height: 1.4;
   letter-spacing: 0.02em;
 }
@@ -378,7 +378,7 @@ onBeforeUnmount(() => {
 .disclaimer {
   flex: none;
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.12em;
   color: rgba(255, 239, 213, 0.72);
   white-space: nowrap;
@@ -408,7 +408,7 @@ onBeforeUnmount(() => {
 
 .eyebrow {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.3em;
   color: var(--gold);
 }
@@ -416,7 +416,7 @@ onBeforeUnmount(() => {
 .sun-head h2 {
   margin: 2px 0 0;
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 33.6px;
   letter-spacing: 0.1em;
   color: #fbf1dc;
 }
@@ -427,7 +427,7 @@ onBeforeUnmount(() => {
 }
 
 .sun-count {
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.08em;
   color: var(--muted);
   white-space: nowrap;
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
 
 .sun-count b {
   font-family: var(--serif);
-  font-size: 30px;
+  font-size: 36px;
   color: var(--gold-2);
   margin: 0 3px;
 }
@@ -500,14 +500,14 @@ onBeforeUnmount(() => {
 
 .sun-text b {
   font-family: var(--serif);
-  font-size: 23px;
+  font-size: 27.6px;
   letter-spacing: 0.04em;
   color: var(--gold-2);
 }
 
 .sun-text em {
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
   padding: 2px 8px;
   border: 1px solid rgba(243, 215, 154, 0.6);
   background: rgba(243, 215, 154, 0.14);
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.04em;
   color: #fbf1dc;
 }
@@ -526,7 +526,7 @@ onBeforeUnmount(() => {
   margin: 30px 0 0;
   text-align: center;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.1em;
 }
 
@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
   padding: 3px 14px;
   border: 1px solid rgba(243, 215, 154, 0.65);
   background: rgba(243, 215, 154, 0.12);
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.18em;
   color: var(--gold-2);
   white-space: nowrap;
@@ -553,7 +553,7 @@ onBeforeUnmount(() => {
 
 .foot-prize {
   font-family: var(--serif);
-  font-size: 26px;
+  font-size: 31.2px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: var(--gold-2);
@@ -563,7 +563,7 @@ onBeforeUnmount(() => {
 
 .foot-bless {
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   letter-spacing: 0.08em;
   color: #fbf1dc;
   white-space: nowrap;

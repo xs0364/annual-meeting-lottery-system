@@ -206,7 +206,6 @@ onMounted(() => {
         <li class="done"><span>01</span>扫码签到 · 头像上墙</li>
         <li :class="{ active: store.stage === 'game' }"><span>02</span>小羊竞速 · 全员开跑</li>
         <li :class="{ active: inLottery }"><span>03</span>年会抽奖 · 五档好礼</li>
-        <li><span>04</span>红包雨 · 答题 <em>即将上线</em></li>
       </ol>
     </section>
 

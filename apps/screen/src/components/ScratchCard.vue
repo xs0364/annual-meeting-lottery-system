@@ -221,7 +221,7 @@ onMounted(() => {
 .prize {
   margin: 0;
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.28em;
   color: var(--red);
 }
@@ -235,7 +235,7 @@ onMounted(() => {
 .name {
   margin: 0;
   font-family: var(--serif);
-  font-size: 36px;
+  font-size: 43.2px;
   font-weight: 900;
   letter-spacing: 0.05em;
   line-height: 1.1;
@@ -245,7 +245,7 @@ onMounted(() => {
 .item {
   margin: 0;
   max-width: 260px;
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.35;
   letter-spacing: 0.02em;
   color: #8a5a1e;
@@ -254,7 +254,7 @@ onMounted(() => {
 
 .year {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.2em;
   color: #8a5a1e;
 }
@@ -278,7 +278,7 @@ onMounted(() => {
   background: var(--red);
   color: var(--paper);
   font-family: var(--serif);
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.12em;
   transform: rotate(4deg);
 }

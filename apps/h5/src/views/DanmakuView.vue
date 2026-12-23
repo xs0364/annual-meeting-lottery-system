@@ -16,7 +16,30 @@ const mine = ref<{ id: number; content: string; time: string }[]>([])
 let clockTimer = 0
 let successTimer = 0
 
-const quick = ['祥羊献瑞', '羊年大吉', '年会加油', '羊气冲天', '灵羊启运', '今晚开心']
+const quick = [
+  '祥羊献瑞',
+  '羊年大吉',
+  '年会加油',
+  '羊气冲天',
+  '灵羊启运',
+  '今晚开心',
+  '扬帆起航，货通四海',
+  '箱箱满载，船船准点',
+  '订舱顺利，清关无忧',
+  '提单一出，好运到港',
+  '舱位满满，业绩长虹',
+  '祥羊献瑞，箱量翻番',
+  '灵羊启运，航程万里',
+  '羊气冲天，订单冲天',
+  '永不甩柜，回款神速',
+  '使命必达，货通全球',
+  '船期准点，客户满意',
+  '三羊开泰，业绩腾飞',
+  '锦鲤附体，抽中大奖',
+  '今晚吃好喝好，明年箱量更高',
+  '年会越来越好，大家奖金多多',
+  '准点下班，天天爆单',
+]
 
 const left = computed(() => Math.max(0, Math.ceil((cooldownUntil.value - now.value) / 1000)))
 const canSend = computed(

@@ -176,7 +176,7 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
   padding: 4px 10px;
   border: 1px solid rgba(201, 150, 60, 0.5);
   color: var(--gold-2);
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.12em;
 }
 
@@ -189,7 +189,7 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
 
 .track-title {
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   letter-spacing: 0.12em;
   color: var(--paper);
 }
@@ -197,13 +197,13 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
 .timer {
   margin-left: auto;
   font-family: var(--serif);
-  font-size: 26px;
+  font-size: 31.2px;
   color: var(--gold-2);
   font-variant-numeric: tabular-nums;
 }
 
 .total {
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.08em;
   color: var(--muted);
   white-space: nowrap;
@@ -211,7 +211,7 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
 
 .total em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 13.2px;
   color: rgba(235, 203, 134, 0.78);
 }
 
@@ -230,9 +230,9 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
   --who-w: 236px;
   --pct-w: 78px;
   --lane-gap: 16px;
-  --name-fs: 21px;
-  --rank-fs: 30px;
-  --pct-fs: 16px;
+  --name-fs: 25.2px;
+  --rank-fs: 36px;
+  --pct-fs: 19.2px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -289,13 +289,13 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
 
 .waiting-box span {
   font-family: var(--serif);
-  font-size: 34px;
+  font-size: 40.8px;
   letter-spacing: 0.12em;
   color: var(--gold-2);
 }
 
 .waiting-box small {
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
@@ -356,7 +356,7 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
 .who em {
   flex: none;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--muted);
   border: 1px solid rgba(196, 174, 145, 0.35);
@@ -415,7 +415,7 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
   display: flex;
   justify-content: space-between;
   padding-right: 2px;
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.05em;
   color: rgba(196, 174, 145, 0.72);
   font-variant-numeric: tabular-nums;
@@ -444,7 +444,7 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
 }
 
 .lb-item {
-  font-size: 12.5px;
+  font-size: 15px;
   letter-spacing: 0.06em;
   color: var(--muted);
   overflow: hidden;
@@ -454,7 +454,7 @@ const whoIconSize = computed(() => Math.max(28, Math.min(38, Math.round(laneHeig
 .lb-item b {
   color: var(--gold-2);
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 20.4px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }

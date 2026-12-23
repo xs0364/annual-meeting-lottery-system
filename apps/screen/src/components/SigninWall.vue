@@ -22,7 +22,7 @@ const map = computed(() => Object.fromEntries(props.avatars.map((a) => [a.key, a
 
     <TransitionGroup v-else name="pop" tag="div" class="wall-grid">
       <div v-for="p in shown" :key="p.id" class="chip">
-        <SheepIcon :avatar="map[p.avatarKey]" :size="40" />
+        <SheepIcon :avatar="map[p.avatarKey]" :size="32" />
         <b>{{ p.lotteryName || p.englishName || 'WEST' }}</b>
         <span>{{ p.nickname || p.englishName }}<template v-if="p.dept"> · {{ p.dept }}</template></span>
       </div>
@@ -55,7 +55,7 @@ const map = computed(() => Object.fromEntries(props.avatars.map((a) => [a.key, a
   border: 1px solid rgba(201, 150, 60, 0.55);
   color: var(--gold-2);
   font-family: var(--serif);
-  font-size: 44px;
+  font-size: 52.8px;
   font-weight: 900;
   transform: rotate(-3deg);
   opacity: 0.85;
@@ -64,7 +64,7 @@ const map = computed(() => Object.fromEntries(props.avatars.map((a) => [a.key, a
 .empty-state p {
   margin: 0;
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   letter-spacing: 0.08em;
   color: var(--paper);
 }
@@ -72,15 +72,16 @@ const map = computed(() => Object.fromEntries(props.avatars.map((a) => [a.key, a
 .empty-state span {
   display: block;
   margin-top: 8px;
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.06em;
   color: var(--muted);
 }
 
 .wall-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
-  gap: 4px 8px;
+  /* 19 列 × 4 行（最多 76 人），保持原签到墙高度不挡背景视频；压缩头像与间距换取更宽的文字区 */
+  grid-template-columns: repeat(19, minmax(0, 1fr));
+  gap: 4px 6px;
   align-content: start;
   height: 100%;
   overflow: hidden;
@@ -91,7 +92,7 @@ const map = computed(() => Object.fromEntries(props.avatars.map((a) => [a.key, a
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  padding: 3px 2px 2px;
+  padding: 2px 1px 1px;
   border-radius: 4px;
   background: linear-gradient(180deg, rgba(255, 226, 178, 0.08), rgba(255, 226, 178, 0.02));
   border: 1px solid rgba(201, 150, 60, 0.16);
@@ -102,7 +103,7 @@ const map = computed(() => Object.fromEntries(props.avatars.map((a) => [a.key, a
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
   line-height: 1.2;
   color: var(--paper);
@@ -113,9 +114,9 @@ const map = computed(() => Object.fromEntries(props.avatars.map((a) => [a.key, a
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 9.5px;
+  font-size: 10.5px;
   line-height: 1.2;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
   color: var(--muted);
 }
 

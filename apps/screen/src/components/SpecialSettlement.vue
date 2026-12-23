@@ -221,7 +221,7 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
   border: 1px solid rgba(255, 226, 166, 0.7);
   color: #fff1d2;
   font-family: var(--serif);
-  font-size: 34px;
+  font-size: 40.8px;
   font-weight: 900;
   transform: rotate(-6deg);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
@@ -230,7 +230,7 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
 .s-eyebrow {
   margin: 0;
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 21.6px;
   letter-spacing: 0.42em;
   color: #e9c88c;
 }
@@ -241,7 +241,7 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
   justify-content: center;
   gap: 0.18em;
   font-family: var(--serif);
-  font-size: 92px;
+  font-size: 110.4px;
   font-weight: 900;
   line-height: 1.05;
   letter-spacing: 0.12em;
@@ -258,7 +258,7 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
 .s-sub {
   margin: 2px 0 0;
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 21.6px;
   letter-spacing: 0.4em;
   color: #ffd994;
 }
@@ -332,7 +332,7 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
 .s-congrats {
   margin: 4px 0 0;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   letter-spacing: 0.34em;
   color: #f2d49a;
 }
@@ -343,14 +343,14 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
   justify-content: center;
   gap: 0.06em;
   font-family: var(--serif);
-  font-size: 124px;
+  font-size: 148.8px;
   font-weight: 900;
   line-height: 1.02;
   letter-spacing: 0.06em;
 }
 
 .s-name.long {
-  font-size: 94px;
+  font-size: 112.8px;
 }
 
 .s-name span {
@@ -377,7 +377,7 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
 .s-meta {
   margin: 2px 0 0;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   letter-spacing: 0.22em;
   color: #f6e3c2;
 }
@@ -433,14 +433,14 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
 
 .prize-label {
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   letter-spacing: 0.34em;
   color: #e9c88c;
 }
 
 .prize-name {
   font-family: var(--serif);
-  font-size: 42px;
+  font-size: 50.4px;
   font-weight: 900;
   letter-spacing: 0.08em;
   line-height: 1.15;
@@ -452,7 +452,7 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
 }
 
 .prize-note {
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.18em;
   color: #f1d5aa;
 }
@@ -478,13 +478,13 @@ const sparks = Array.from({ length: 22 }, (_, i) => {
 
 .s-blessing {
   font-family: var(--serif);
-  font-size: 19px;
+  font-size: 22.8px;
   letter-spacing: 0.42em;
   color: #f4d9a6;
 }
 
 .s-hint {
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.26em;
   color: rgba(235, 203, 134, 0.7);
 }

@@ -6,10 +6,10 @@
     "apps/*"
   ],
   "scripts": {
-    "dev:api": "services/api/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir services/api --host 0.0.0.0 --port 8100 --reload",
+    "dev:api": "services/api/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir services/api --host 0.0.0.0 --port 18100 --reload",
     "dev:screen": "npm --workspace @nianhui/screen run dev",
     "dev:h5": "npm --workspace @nianhui/h5 run dev",
-    "start:api": "services/api/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir services/api --host 0.0.0.0 --port 8100",
+    "start:api": "services/api/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir services/api --host 0.0.0.0 --port 18100",
     "preview:screen": "npm --workspace @nianhui/screen run preview",
     "preview:h5": "npm --workspace @nianhui/h5 run preview",
     "build": "npm --workspace @nianhui/screen run build && npm --workspace @nianhui/h5 run build"
