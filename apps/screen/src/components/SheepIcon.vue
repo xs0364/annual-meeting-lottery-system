@@ -90,7 +90,7 @@ const height = computed(() => Math.round(props.size * 0.77))
       x="51"
       y="46.5"
       text-anchor="middle"
-      font-size="10"
+      font-size="12"
       font-family="'Noto Serif SC', serif"
       font-weight="700"
       fill="#fdf3e2"

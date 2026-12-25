@@ -44,7 +44,7 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 <style scoped>
 .qr-panel {
   position: relative;
-  width: 390px;
+  width: 420px;
   flex: none;
   padding: 24px 24px 20px;
   border-radius: 20px;
@@ -87,7 +87,7 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
   background: var(--red);
   color: var(--paper);
   font-family: var(--serif);
-  font-size: 27px;
+  font-size: 32.4px;
   font-weight: 900;
   transform: rotate(-3deg);
   box-shadow: inset 0 0 0 1px rgba(255, 239, 213, 0.25);
@@ -96,7 +96,7 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 .qr-head b {
   display: block;
   font-family: var(--serif);
-  font-size: 25px;
+  font-size: 30px;
   font-weight: 900;
   letter-spacing: 0.06em;
   color: #ffe8ae;
@@ -109,7 +109,7 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 .qr-head span {
   display: block;
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 500;
   letter-spacing: 0.1em;
   color: #ffe1b4;
@@ -121,9 +121,9 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 .qr-box {
   position: relative;
   margin: 22px auto 18px;
-  width: 280px;
-  height: 280px;
-  padding: 14px;
+  width: 336px;
+  height: 336px;
+  padding: 17px;
   background: #fffaf0;
   border-radius: 2px;
 }
@@ -140,12 +140,12 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
   place-content: center;
   gap: 8px;
   color: var(--red-deep);
-  font-size: 12px;
+  font-size: 14.4px;
   word-break: break-all;
 }
 
 .qr-fallback code {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .corner {
@@ -196,7 +196,7 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 
 .qr-foot strong {
   font-family: var(--serif);
-  font-size: 36px;
+  font-size: 43.2px;
   font-weight: 900;
   line-height: 1;
   color: #ffdc86;
@@ -208,7 +208,7 @@ const src = computed(() => `/api/qr?url=${encodeURIComponent(target.value)}`)
 }
 
 .qr-foot span {
-  font-size: 14px;
+  font-size: 16.8px;
   font-weight: 500;
   letter-spacing: 0.08em;
   color: #fff0d4;

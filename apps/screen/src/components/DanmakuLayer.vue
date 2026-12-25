@@ -77,20 +77,20 @@ const map = computed(() => Object.fromEntries(props.avatars.map((a) => [a.key, a
   border: 1px solid rgba(235, 203, 134, 0.55);
   color: #fdf3e2;
   font-family: var(--serif);
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 700;
 }
 
 .dm b {
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--gold-2);
 }
 
 .dm-text {
-  font-size: 22px;
+  font-size: 26.4px;
   letter-spacing: 0.03em;
   color: #f7efdf;
 }

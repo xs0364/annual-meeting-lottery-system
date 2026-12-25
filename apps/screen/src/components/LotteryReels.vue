@@ -1353,9 +1353,9 @@ watch(
   background: #fff6dc;
   color: #6f110e;
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 24px;
   letter-spacing: 0.04em;
   white-space: nowrap;
   box-shadow: 0 5px 12px rgba(0, 0, 0, 0.35);
@@ -1511,7 +1511,7 @@ watch(
   display: grid;
   place-items: center;
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   letter-spacing: 0.24em;
   color: var(--gold-2);
   border: 1px solid rgba(201, 150, 60, 0.45);
@@ -1551,14 +1551,14 @@ watch(
 
 .item-prize span {
   font-family: var(--serif);
-  font-size: 25px;
+  font-size: 30px;
   letter-spacing: 0.03em;
   color: #fbf1dc;
 }
 
 .item-name span {
   font-family: var(--serif);
-  font-size: 36px;
+  font-size: 43.2px;
   font-weight: 900;
   letter-spacing: 0.06em;
   color: var(--gold-2);
@@ -1723,7 +1723,7 @@ watch(
   border: 1px solid #fff0c8;
   color: #6f110e;
   font-family: var(--serif);
-  font-size: 12px;
+  font-size: 14.4px;
   font-weight: 700;
   letter-spacing: 0.12em;
   white-space: nowrap;
@@ -1773,7 +1773,7 @@ watch(
   padding: 8px 26px;
   white-space: nowrap;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: #6f110e;
@@ -1817,7 +1817,7 @@ watch(
   background: linear-gradient(180deg, #c92a24, #8f1713);
   color: #fbf1dc;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   font-weight: 700;
   letter-spacing: 0.2em;
   cursor: pointer;
@@ -1835,7 +1835,7 @@ watch(
 
 .reels-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.1em;
   color: var(--muted);
 }
@@ -1889,7 +1889,7 @@ watch(
   min-width: 0;
   flex: 1;
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.25;
   color: #fbf1dc;
   overflow-wrap: anywhere;
@@ -1898,7 +1898,7 @@ watch(
 .pp-count {
   flex: none;
   font-family: var(--serif);
-  font-size: 13px;
+  font-size: 15.6px;
   white-space: nowrap;
   color: var(--gold-2);
 }
@@ -1931,7 +1931,7 @@ watch(
 
 .eyebrow {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.3em;
   color: var(--gold);
 }
@@ -1939,20 +1939,20 @@ watch(
 .rp-head h2 {
   margin: 2px 0 0;
   font-family: var(--serif);
-  font-size: 26px;
+  font-size: 31.2px;
   letter-spacing: 0.14em;
   color: var(--paper);
 }
 
 .remain {
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
 
 .remain b {
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 33.6px;
   color: var(--gold-2);
   margin: 0 3px;
   font-variant-numeric: tabular-nums;
@@ -2005,13 +2005,13 @@ watch(
 
 .rp-no {
   font-family: var(--mono, monospace);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--gold);
 }
 
 .rp-item {
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 20.4px;
   letter-spacing: 0.01em;
   color: #fbf1dc;
   overflow: hidden;
@@ -2021,7 +2021,7 @@ watch(
 
 .rp-item.dim {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.14em;
 }
 
@@ -2034,14 +2034,14 @@ watch(
 
 .rp-who b {
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   letter-spacing: 0.05em;
   color: var(--gold-2);
 }
 
 .rp-who em {
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2067,13 +2067,13 @@ watch(
 
 .fly-chip span {
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 21.6px;
   color: #8a5a1e;
 }
 
 .fly-chip b {
   font-family: var(--serif);
-  font-size: 30px;
+  font-size: 36px;
   color: var(--red);
 }
 

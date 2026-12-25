@@ -15,7 +15,7 @@
   - 二等奖：双列滚动 · 现抽现开 · 小羊捣乱演出
   - 一等奖：先连线后开盒 · 刮奖揭晓
   - 三等奖：小羊赛跑 · 动态前十榜单 · 观赛区助威
-  - 特等奖：字母逐步揭晓 · 蓄力 / 开箱 / 福气洞 / 抓羊演出
+  - 特等奖：字母逐步揭晓 —— 4 种特效（假蓄力 → 钥匙开宝箱 → 羊羊福气洞 → 三只小羊背字乱窜，每关开始前有「待开始」画面由主持人点击/空格触发）；第 3 个字母后插入「2027 羊门」环节（主持人敲三下门 → 白色光晕 → 播放可选宣传片 → 过渡回归）；所有中奖字母与 3 个干扰字母落入右侧字母篮物理堆叠；第 2 关新增一只小羊叼走干扰字母，第 4 关三只小羊 15 秒内抓完（背上字母抓住才显示，未抓住的小羊原地停 1.5 秒后自动送篮子）；排序小羊按「中奖字母顺序正确 + 3 个干扰字母随机插入」排成一行，每隔 2.5 秒把中奖字母整块高亮成金色块，全部高亮后干扰字母淡出、中奖字母跃到屏幕正中，再进入特等奖结算画面。支持在 `config.py` 的 `SPECIAL_SURNAME_BY_EMPLOYEE` 配置「3 字母短名在特等奖环节补姓氏」（默认空表），保证四种特效全部出现。
   - 幸运奖：阳光普照 · 未中奖同事人人有份
 
 ## 目录结构
@@ -77,16 +77,16 @@ services/api/.venv/Scripts/python services/api/scripts/import_roster.py "path/to
 分别在三个终端运行：
 
 ```bash
-npm run dev:api      # 后端 http://localhost:8100
-npm run dev:screen   # 大屏 http://localhost:5173
-npm run dev:h5       # 手机端 http://localhost:5174
+npm run dev:api      # 后端 http://localhost:18100
+npm run dev:screen   # 大屏 http://localhost:15173
+npm run dev:h5       # 手机端 http://localhost:15174
 ```
 
 访问地址：
 
-- 大屏：`http://localhost:5173/`
-- 总控台：`http://localhost:5173/control`
-- 手机端：`http://localhost:5174/?e=NH2027`（活动代码默认 `NH2027`）
+- 大屏：`http://localhost:15173/`
+- 总控台：`http://localhost:15173/control`
+- 手机端：`http://localhost:15174/?e=NH2027`（活动代码默认 `NH2027`）
 
 > 局域网其它设备访问时，把 `localhost` 换成电脑的局域网 IP；H5 配置中的地址可参考 README 下方环境变量。
 
@@ -94,8 +94,8 @@ npm run dev:h5       # 手机端 http://localhost:5174
 
 ```bash
 npm run build
-npm run preview:screen   # http://localhost:5173
-npm run preview:h5       # http://localhost:5174
+npm run preview:screen   # http://localhost:15173
+npm run preview:h5       # http://localhost:15174
 ```
 
 Windows 下也可以运行 `start-prod.bat` 一次性启动 API、大屏与手机端预览。
@@ -114,9 +114,20 @@ Windows 下也可以运行 `start-prod.bat` 一次性启动 API、大屏与手�
 | `HOST_ID` / `PRESENTER_ID` | `host` / `presenter` | 主持人 / 颁奖嘉宾在花名册中的员工 ID |
 | `HOST_NAME` / `PRESENTER_NAME` | `HOST` / `GUEST` | 未匹配到名单时的主持人 / 颁奖嘉宾显示名 |
 | `LOTTERY_EXCLUDED` | 空 | 不参与抽奖的额外人员（逗号分隔，支持工号 / 英文名 / 中文名） |
-| `H5_PORT` / `H5_BASE_URL` | `5174` / 自动局域网地址 | 手机端端口与二维码地址 |
+| `H5_PORT` / `H5_BASE_URL` | `15174` / 自动局域网地址 | 手机端端口与二维码地址 |
 
 奖项、数量、奖品清单、头像与小羊主题色也都在 `services/api/app/config.py` 中调整，可直接改成自己的年会奖品。
+
+### 特等奖可选媒体素材
+
+以下素材**不在仓库中提供**（体积较大或涉及第三方版权），需要时自行放入 `apps/screen/public/media/`：
+
+| 文件 | 用途 | 缺失时行为 |
+| --- | --- | --- |
+| `pocket4_promo_last14s.mp4` | 「2027 羊门」敲三下门后播放的宣传片（建议 1920×1080，约 14 秒，带声音） | 羊门环节自动跳过视频，白场过渡后继续第 4 关 |
+| `pocket4_product.png` | 特等奖结算画面奖品牌匾右侧的产品图片（建议透明底 PNG） | 图片自动隐藏，仅显示文字奖品 |
+
+如需调整特等奖短名补姓氏映射，编辑 `services/api/app/config.py` 中的 `SPECIAL_SURNAME_BY_EMPLOYEE = {"<员工ID小写>": "<姓氏拼音大写>"}` 即可（只影响特等奖大屏揭晓/结算与本人手机中奖页，不改签到名单、其他奖项或导出记录）。
 
 ## 数据与隐私
 

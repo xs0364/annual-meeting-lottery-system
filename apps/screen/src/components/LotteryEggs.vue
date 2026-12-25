@@ -103,7 +103,7 @@ function hit(index: number) {
 
           <!-- 羊字金印 -->
           <rect x="52" y="88" width="36" height="36" rx="2" fill="#a3231f" stroke="#f2d9a4" stroke-width="1.6" />
-          <text x="70" y="114" text-anchor="middle" font-size="23" font-family="'Noto Serif SC', serif" font-weight="700" fill="#f7efdf">羊</text>
+          <text x="70" y="114" text-anchor="middle" font-size="28" font-family="'Noto Serif SC', serif" font-weight="700" fill="#f7efdf">羊</text>
 
           <!-- 朱砂缎带 -->
           <path d="M22 148 Q70 170 118 148" fill="none" stroke="#8e1b17" stroke-width="7" stroke-linecap="round" />
@@ -217,7 +217,7 @@ function hit(index: number) {
 .name-slip span {
   display: block;
   font-family: var(--serif);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.24em;
   color: #8a5a1e;
 }
@@ -226,7 +226,7 @@ function hit(index: number) {
   display: block;
   margin-top: 2px;
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   line-height: 1.15;
   letter-spacing: 0.02em;
   color: var(--red);
@@ -237,7 +237,7 @@ function hit(index: number) {
   display: block;
   margin-top: 3px;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.3;
   color: #8a5a1e;
   overflow-wrap: anywhere;
@@ -272,7 +272,7 @@ function hit(index: number) {
 
 .eggs-hint {
   margin: 0;
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.14em;
   color: var(--muted);
 }

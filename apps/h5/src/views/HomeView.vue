@@ -32,7 +32,7 @@ const lotteryDesc = computed(() => {
     case 'third':
       return '三等奖 · 小羊赛跑：已签到且还没中奖的同事全员参赛！12 条跑道同时冲刺，最先冲过终点的前 22 只小羊获奖，全靠运气！'
     case 'lucky':
-      return '幸运奖 · 阳光普照：没中奖的同事每人一份便携小风扇，人人有奖！'
+      return '幸运奖 · 阳光普照：没中奖的同事每人一份羽博冰感手持制冷风扇，人人有奖！'
     default:
       return '五档好礼：特等奖、一等奖、二等奖、三等奖、幸运奖，请看大屏。'
   }
@@ -206,7 +206,6 @@ onMounted(() => {
         <li class="done"><span>01</span>扫码签到 · 头像上墙</li>
         <li :class="{ active: store.stage === 'game' }"><span>02</span>小羊竞速 · 全员开跑</li>
         <li :class="{ active: inLottery }"><span>03</span>年会抽奖 · 五档好礼</li>
-        <li><span>04</span>红包雨 · 答题 <em>即将上线</em></li>
       </ol>
     </section>
 

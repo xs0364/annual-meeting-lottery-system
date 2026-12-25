@@ -596,7 +596,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 .eyebrow {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.3em;
   color: var(--gold);
 }
@@ -604,7 +604,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 .scroll-panel h2 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 30px;
+  font-size: 36px;
   letter-spacing: 0.2em;
   color: var(--gold-2);
 }
@@ -612,7 +612,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 .count {
   margin: 0;
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -642,13 +642,13 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 .slot span {
   font-family: var(--mono, monospace);
-  font-size: 9px;
+  font-size: 10.8px;
   color: var(--muted);
 }
 
 .slot b {
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 20.4px;
   letter-spacing: 0.06em;
   color: var(--gold-2);
 }
@@ -656,7 +656,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 .slot em {
   grid-column: 2;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -667,7 +667,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   background: radial-gradient(circle at 50% 30%, #b12b24, #7c1512);
   color: #fbf1dc;
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   letter-spacing: 0.3em;
   cursor: pointer;
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
@@ -681,14 +681,14 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 .final-note {
   margin: 8px 0;
   font-family: var(--serif);
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.12em;
   color: var(--gold-2);
 }
 
 .hint {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   color: var(--muted);
   text-align: center;

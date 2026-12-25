@@ -9,6 +9,7 @@ import QrPanel from '../components/QrPanel.vue'
 import RaceTrack from '../components/RaceTrack.vue'
 import RankPanel from '../components/RankPanel.vue'
 import SheepAmbient from '../components/SheepAmbient.vue'
+import SheepDoor from '../components/SheepDoor.vue'
 import SigninWall from '../components/SigninWall.vue'
 import SpecialSettlement from '../components/SpecialSettlement.vue'
 import SheepIcon from '../components/SheepIcon.vue'
@@ -55,6 +56,57 @@ const celebration = ref<{
   prizeName: string
   prizeKey: string
 } | null>(null)
+const isFullscreen = ref(false)
+// 特等奖第 3、4 个字母之间的「2027 羊门」环节：LotteryLetters 触发 → SheepDoor 播放 → 回传 doorDone
+const doorActive = ref(false)
+const doorDone = ref(false)
+
+function onDoor() {
+  doorActive.value = true
+  doorDone.value = false
+}
+
+function onDoorDone() {
+  // 白场过渡开始：先让下层特等奖界面进入第 4 关待开始，羊门继续盖在上面淡出
+  doorDone.value = true
+}
+
+function onDoorGone() {
+  doorActive.value = false
+}
+
+watch(stage, (s) => {
+  if (s !== 'lottery') {
+    doorActive.value = false
+    doorDone.value = false
+  }
+})
+
+function syncFullscreen() {
+  isFullscreen.value = !!document.fullscreenElement
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+    } else {
+      await document.documentElement.requestFullscreen()
+    }
+  } catch (error) {
+    console.warn('fullscreen failed', error)
+  }
+}
+
+function onFullscreenKey(e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const target = e.target as HTMLElement | null
+  if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+  if (e.key.toLowerCase() === 'f') {
+    e.preventDefault()
+    void toggleFullscreen()
+  }
+}
 
 let rt: Realtime | null = null
 let clockTimer = 0
@@ -183,6 +235,9 @@ function onDanmaku(data: unknown) {
 onMounted(async () => {
   fit()
   window.addEventListener('resize', fit)
+  document.addEventListener('fullscreenchange', syncFullscreen)
+  window.addEventListener('keydown', onFullscreenKey)
+  syncFullscreen()
 
   clock.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
   clockTimer = window.setInterval(() => {
@@ -276,6 +331,8 @@ onMounted(async () => {
     charge.value = null
     lastChargeDone.value = null
     cheerMsg.value = null
+    doorActive.value = false
+    doorDone.value = false
     window.clearTimeout(revealTimer)
     revealQueue.clear()
     revealKey = ''
@@ -391,6 +448,8 @@ onBeforeUnmount(() => {
   window.clearInterval(clockTimer)
   window.clearInterval(tickTimer)
   window.removeEventListener('resize', fit)
+  document.removeEventListener('fullscreenchange', syncFullscreen)
+  window.removeEventListener('keydown', onFullscreenKey)
   resetDanmaku()
   window.clearTimeout(celebrationTimer)
   window.clearTimeout(revealTimer)
@@ -422,6 +481,19 @@ onBeforeUnmount(() => {
         <div class="top-meta">
           <span class="clock">{{ clock }}</span>
           <span class="signed">已签到 <b>{{ count }}</b></span>
+          <button
+            class="fs-btn"
+            type="button"
+            :title="isFullscreen ? '退出全屏（Esc）' : '浏览器全屏（快捷键 F）'"
+            :aria-label="isFullscreen ? '退出全屏' : '进入浏览器全屏'"
+            @click="toggleFullscreen"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path v-if="isFullscreen" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+              <path v-else d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+            <span>{{ isFullscreen ? '退出全屏' : '全屏' }}</span>
+          </button>
         </div>
       </header>
 
@@ -451,6 +523,7 @@ onBeforeUnmount(() => {
           :charge-done-seq="chargeDoneSeq"
           :charge-done="lastChargeDone"
           :cheer="cheerMsg"
+          :door-done="doorDone"
           @finished="onLotteryFinished"
           @reveal="onReveal"
           @celebrate="onCelebrate"
@@ -460,6 +533,7 @@ onBeforeUnmount(() => {
           @charge="onChargeOpen"
           @letter="onLetter"
           @slam="onSlam"
+          @door="onDoor"
         />
       </main>
 
@@ -530,6 +604,8 @@ onBeforeUnmount(() => {
 
       <HostBar :stage="stage" :race="race" :lottery="lottery" :charge="charge" />
 
+      <SheepDoor v-if="doorActive" @done="onDoorDone" @gone="onDoorGone" />
+
       <SpecialSettlement
         v-if="celebration && celebration.prizeKey === 'special' && celebration.winners[0]"
         :winner="celebration.winners[0]"
@@ -592,10 +668,14 @@ onBeforeUnmount(() => {
 .canvas > .topbar,
 .canvas > .scene,
 .canvas > .ticker,
-.canvas > :deep(.sheep-ambient),
-.canvas > :deep(.danmaku-layer) {
+.canvas > :deep(.sheep-ambient) {
   position: relative;
   z-index: 1;
+}
+
+/* 弹幕组件自身已是 absolute 定位（z-index:4），这里只保留层级，不能覆盖 position，否则会变成 relative 被 overflow 裁掉 */
+.canvas > :deep(.danmaku-layer) {
+  z-index: 4;
 }
 
 .topbar,
@@ -627,7 +707,7 @@ onBeforeUnmount(() => {
 .brand-text b {
   display: block;
   font-family: var(--serif);
-  font-size: 21px;
+  font-size: 25.2px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: #fbf0da;
@@ -637,7 +717,7 @@ onBeforeUnmount(() => {
 .brand-text span {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.16em;
   color: var(--gold-2);
   text-shadow: 0 1px 6px rgba(255, 196, 96, 0.32);
@@ -649,7 +729,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 16px;
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 20.4px;
   letter-spacing: 0.16em;
   color: var(--gold-2);
   white-space: nowrap;
@@ -678,22 +758,48 @@ onBeforeUnmount(() => {
 
 .clock {
   font-family: var(--serif);
-  font-size: 26px;
+  font-size: 31.2px;
   color: var(--gold-2);
   font-variant-numeric: tabular-nums;
 }
 
 .signed {
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
 
 .signed b {
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   color: var(--paper);
   font-variant-numeric: tabular-nums;
+}
+
+.fs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid rgba(201, 150, 60, 0.45);
+  background: rgba(72, 13, 11, 0.35);
+  color: var(--gold-2);
+  font-family: var(--sans);
+  font-size: 13.2px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.fs-btn:hover {
+  background: rgba(201, 150, 60, 0.2);
+  border-color: rgba(255, 238, 200, 0.85);
+}
+
+.fs-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .scene {
@@ -738,7 +844,7 @@ onBeforeUnmount(() => {
 }
 
 .warmup-wall .wall-head h2 {
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 /* 暖场主视觉：签到二维码 */
@@ -799,7 +905,7 @@ onBeforeUnmount(() => {
 
 .eyebrow {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.28em;
   color: var(--gold);
 }
@@ -807,7 +913,7 @@ onBeforeUnmount(() => {
 .hero h1 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 142px;
+  font-size: 170.4px;
   line-height: 1.04;
   letter-spacing: 0.1em;
   color: #fbf1dc;
@@ -817,7 +923,7 @@ onBeforeUnmount(() => {
 .hero-sub {
   margin: 10px 0 0;
   font-family: var(--serif);
-  font-size: 34px;
+  font-size: 40.8px;
   letter-spacing: 0.2em;
   color: var(--gold-2);
 }
@@ -825,7 +931,7 @@ onBeforeUnmount(() => {
 .hero-lede {
   max-width: 760px;
   margin: 20px 0 0;
-  font-size: 16px;
+  font-size: 19.2px;
   line-height: 1.9;
   letter-spacing: 0.04em;
   color: rgba(247, 239, 223, 0.74);
@@ -840,7 +946,7 @@ onBeforeUnmount(() => {
 .hero-tags span {
   padding: 4px 12px;
   border: 1px solid rgba(201, 150, 60, 0.38);
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.12em;
   color: var(--gold-2);
 }
@@ -865,13 +971,13 @@ onBeforeUnmount(() => {
 .wall-head h2 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   letter-spacing: 0.14em;
   color: var(--paper);
 }
 
 .wall-head span {
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
@@ -902,7 +1008,7 @@ onBeforeUnmount(() => {
   padding: 0 56px;
   border-top: 1px solid rgba(201, 150, 60, 0.2);
   font-family: var(--serif);
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.16em;
   color: rgba(235, 203, 134, 0.6);
   background: rgba(56, 10, 8, 0.28);
@@ -911,7 +1017,7 @@ onBeforeUnmount(() => {
 .ticker-hint {
   margin-left: auto;
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: rgba(196, 174, 145, 0.5);
 }
@@ -926,7 +1032,7 @@ onBeforeUnmount(() => {
   background: rgba(72, 30, 4, 0.82);
   color: #ffe3a8;
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 600;
   letter-spacing: 0.12em;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
@@ -967,12 +1073,12 @@ onBeforeUnmount(() => {
 
 .ready-banner b {
   font-family: var(--serif);
-  font-size: 21px;
+  font-size: 25.2px;
   letter-spacing: 0.14em;
 }
 
 .ready-banner span {
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.06em;
   color: #7a3a14;
 }
@@ -980,20 +1086,20 @@ onBeforeUnmount(() => {
 .countdown p {
   margin: 20px 0 4px;
   font-family: var(--serif);
-  font-size: 40px;
+  font-size: 48px;
   letter-spacing: 0.2em;
   color: var(--gold-2);
 }
 
 .countdown span {
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.16em;
   color: var(--muted);
 }
 
 .count-num {
   font-family: var(--serif);
-  font-size: 250px;
+  font-size: 300px;
   font-weight: 900;
   line-height: 1;
   color: var(--gold-2);
@@ -1006,7 +1112,7 @@ onBeforeUnmount(() => {
 
 .result-eyebrow {
   margin: 0;
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.4em;
   color: var(--gold);
 }
@@ -1014,7 +1120,7 @@ onBeforeUnmount(() => {
 .result h2 {
   margin: 8px 0 0;
   font-family: var(--serif);
-  font-size: 86px;
+  font-size: 103.2px;
   line-height: 1.1;
   letter-spacing: 0.12em;
   color: #fbf1dc;
@@ -1023,7 +1129,7 @@ onBeforeUnmount(() => {
 .result-sub {
   margin: 8px 0 0;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   letter-spacing: 0.24em;
   color: var(--gold-2);
 }
@@ -1061,13 +1167,13 @@ onBeforeUnmount(() => {
 
 .place b {
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   font-weight: 600;
   letter-spacing: 0.06em;
 }
 
 .place small {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1079,7 +1185,7 @@ onBeforeUnmount(() => {
   gap: 8px 20px;
   max-width: 900px;
   margin-top: 22px;
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.06em;
   color: rgba(247, 239, 223, 0.62);
 }
@@ -1114,7 +1220,7 @@ onBeforeUnmount(() => {
 .result-qr b {
   display: block;
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 20.4px;
   letter-spacing: 0.08em;
   color: var(--red);
 }
@@ -1122,13 +1228,13 @@ onBeforeUnmount(() => {
 .result-qr span {
   display: block;
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 12px;
   color: #8a5a1e;
 }
 
 .result-foot {
   margin-top: 22px;
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.12em;
   color: var(--muted);
 }

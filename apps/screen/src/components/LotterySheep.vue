@@ -308,7 +308,7 @@ onBeforeUnmount(() => {
             <path d="M36 128 q10 -9 20 0 q10 -9 20 0" fill="none" stroke="rgba(255,244,214,.28)" stroke-width="2" />
             <path d="M56 142 q10 -9 20 0 q10 -9 20 0" fill="none" stroke="rgba(255,244,214,.22)" stroke-width="2" />
             <rect x="52" y="88" width="36" height="36" rx="2" fill="#a3231f" stroke="#f2d9a4" stroke-width="1.6" />
-            <text x="70" y="114" text-anchor="middle" font-size="23" font-family="'Noto Serif SC', serif" font-weight="700" fill="#f7efdf">羊</text>
+            <text x="70" y="114" text-anchor="middle" font-size="28" font-family="'Noto Serif SC', serif" font-weight="700" fill="#f7efdf">羊</text>
             <path d="M22 148 Q70 170 118 148" fill="none" stroke="#8e1b17" stroke-width="7" stroke-linecap="round" />
             <g v-if="(hits[i] || 0) >= 1" stroke="rgba(52,24,8,.75)" stroke-width="2.4" fill="none" stroke-linecap="round">
               <path d="M52 34 l10 18 l-8 14" />
@@ -469,7 +469,7 @@ onBeforeUnmount(() => {
 
 .eggs-progress {
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 21.6px;
   letter-spacing: 0.08em;
   color: var(--gold-2);
 }
@@ -546,7 +546,7 @@ onBeforeUnmount(() => {
 .name-slip span {
   display: block;
   font-family: var(--serif);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.2em;
   color: #8a5a1e;
 }
@@ -555,7 +555,7 @@ onBeforeUnmount(() => {
   display: block;
   margin-top: 2px;
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   line-height: 1.15;
   letter-spacing: 0.02em;
   color: var(--red);
@@ -566,7 +566,7 @@ onBeforeUnmount(() => {
   display: block;
   margin-top: 3px;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.3;
   color: #8a5a1e;
   overflow-wrap: anywhere;
@@ -601,7 +601,7 @@ onBeforeUnmount(() => {
 
 .eggs-hint {
   margin: 0;
-  font-size: 13px;
+  font-size: 15.6px;
   letter-spacing: 0.14em;
   color: var(--muted);
 }
@@ -625,7 +625,7 @@ onBeforeUnmount(() => {
 }
 
 .stage-step {
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.12em;
   color: var(--muted);
 }
@@ -635,7 +635,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(243, 215, 154, 0.65);
   background: rgba(255, 239, 213, 0.08);
   font-family: var(--serif);
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.1em;
   color: var(--gold-2);
 }
@@ -669,7 +669,7 @@ onBeforeUnmount(() => {
 
 .resting-text {
   margin: 0;
-  font-size: 14px;
+  font-size: 16.8px;
   letter-spacing: 0.12em;
   color: var(--muted);
 }
@@ -742,7 +742,7 @@ onBeforeUnmount(() => {
 
 .winner-name {
   font-family: var(--serif);
-  font-size: 38px;
+  font-size: 45.6px;
   font-weight: 900;
   letter-spacing: 0.06em;
   color: var(--gold-2);
@@ -750,7 +750,7 @@ onBeforeUnmount(() => {
 }
 
 .winner-cn {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--muted);
   letter-spacing: 0.08em;
 }
@@ -761,7 +761,7 @@ onBeforeUnmount(() => {
   padding: 12px 18px;
   border-radius: 14px;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   line-height: 1.45;
   letter-spacing: 0.02em;
   animation: bubble-pop 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
@@ -794,7 +794,7 @@ onBeforeUnmount(() => {
 .sheep-bubble .bubble-who {
   display: block;
   margin-bottom: 2px;
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.2em;
   color: #a9761f;
 }
@@ -888,14 +888,14 @@ onBeforeUnmount(() => {
 }
 
 .gift-tag {
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.24em;
   color: #a9761f;
 }
 
 .gift-card b {
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 33.6px;
   font-weight: 900;
   color: #8a2519;
   letter-spacing: 0.04em;
@@ -914,7 +914,7 @@ onBeforeUnmount(() => {
   color: #fbf1dc;
   font-style: normal;
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   font-weight: 700;
   transform: rotate(-12deg);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
@@ -933,7 +933,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, #c92a24, #8f1713);
   color: #fbf1dc;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   font-weight: 700;
   letter-spacing: 0.2em;
   cursor: pointer;
@@ -951,7 +951,7 @@ onBeforeUnmount(() => {
 
 .sheep-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.1em;
   color: var(--muted);
 }
@@ -976,7 +976,7 @@ onBeforeUnmount(() => {
 
 .eyebrow {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.3em;
   color: var(--gold);
 }
@@ -984,20 +984,20 @@ onBeforeUnmount(() => {
 .rp-head h2 {
   margin: 2px 0 0;
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   letter-spacing: 0.12em;
   color: var(--paper);
 }
 
 .remain {
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
 
 .remain b {
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 33.6px;
   color: var(--gold-2);
   margin: 0 3px;
   font-variant-numeric: tabular-nums;
@@ -1053,7 +1053,7 @@ onBeforeUnmount(() => {
 
 .rp-no {
   font-family: var(--mono, monospace);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--gold);
 }
 
@@ -1066,7 +1066,7 @@ onBeforeUnmount(() => {
 
 .rp-person b {
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   letter-spacing: 0.03em;
   color: var(--gold-2);
   overflow: hidden;
@@ -1076,7 +1076,7 @@ onBeforeUnmount(() => {
 
 .rp-person em {
   font-style: normal;
-  font-size: 9px;
+  font-size: 10.8px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1093,7 +1093,7 @@ onBeforeUnmount(() => {
 
 .rp-persona {
   font-family: var(--serif);
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.04em;
   color: #fbf1dc;
   white-space: nowrap;
@@ -1104,7 +1104,7 @@ onBeforeUnmount(() => {
 
 .rp-prize {
   font-style: normal;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--gold-2);
   font-weight: 600;
   white-space: nowrap;
@@ -1114,7 +1114,7 @@ onBeforeUnmount(() => {
 }
 
 .rp-wait {
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.08em;
   color: var(--muted);
 }

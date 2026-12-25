@@ -25,6 +25,7 @@ const props = defineProps<{
   chargeDoneSeq: number
   chargeDone: ChargeDone | null
   cheer?: CheerMsg | null
+  doorDone?: boolean
 }>()
 
 defineEmits<{
@@ -37,6 +38,7 @@ defineEmits<{
   (e: 'charge', payload: { no: number; total: number; final: boolean }): void
   (e: 'letter', payload: { letter: string; no: number; total: number }): void
   (e: 'slam'): void
+  (e: 'door'): void
 }>()
 
 const prize = computed(() => props.lottery?.prize ?? null)
@@ -84,7 +86,10 @@ const connectItems = computed(() => {
       <header class="lottery-head">
         <div>
           <p class="eyebrow">2027 · 丁未羊年 · 年会抽奖</p>
-          <h1>{{ prize.name }}</h1>
+          <h1>
+            {{ prize.name }}
+            <span v-if="prize.key === 'special' && doorDone" class="prize-dji">大疆 Osmo Pocket 4</span>
+          </h1>
         </div>
         <div class="meta">
           <span class="method">{{ methodLabel }}</span>
@@ -104,11 +109,13 @@ const connectItems = computed(() => {
           :charge="charge"
           :charge-done-seq="chargeDoneSeq"
           :charge-done="chargeDone"
+          :door-done="doorDone"
           @finished="$emit('finished')"
           @charge="$emit('charge', $event)"
           @letter="$emit('letter', $event)"
           @slam="$emit('slam')"
           @reveal="$emit('reveal', $event)"
+          @door="$emit('door')"
         />
         <LotteryConnect
           v-else-if="prize.method === 'connect'"
@@ -211,7 +218,7 @@ const connectItems = computed(() => {
 
 .idle-eyebrow {
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.34em;
   color: var(--gold);
 }
@@ -219,7 +226,7 @@ const connectItems = computed(() => {
 .idle h2 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 46px;
+  font-size: 55.2px;
   letter-spacing: 0.14em;
   color: #fbf1dc;
 }
@@ -241,7 +248,7 @@ const connectItems = computed(() => {
 .prize-chip b {
   display: block;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   letter-spacing: 0.08em;
   color: var(--gold-2);
 }
@@ -249,7 +256,7 @@ const connectItems = computed(() => {
 .prize-chip span {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--muted);
 }
 
@@ -257,7 +264,7 @@ const connectItems = computed(() => {
   display: block;
   margin-top: 4px;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--gold);
 }
 
@@ -272,18 +279,36 @@ const connectItems = computed(() => {
 
 .eyebrow {
   margin: 0 0 2px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.3em;
   color: var(--gold);
 }
 
 .lottery-head h1 {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
   font-family: var(--serif);
-  font-size: 46px;
+  font-size: 55.2px;
   letter-spacing: 0.14em;
   line-height: 1.1;
   color: #fbf1dc;
+}
+
+.prize-dji {
+  padding: 4px 14px;
+  border: 1px solid rgba(255, 226, 166, 0.55);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255, 233, 179, 0.18), rgba(120, 20, 16, 0.4));
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  color: #ffe2a6;
+  white-space: nowrap;
+  box-shadow: inset 0 0 14px rgba(255, 214, 130, 0.12);
 }
 
 .meta {
@@ -296,19 +321,19 @@ const connectItems = computed(() => {
 .method {
   padding: 4px 10px;
   border: 1px solid rgba(201, 150, 60, 0.45);
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.1em;
   color: var(--gold-2);
 }
 
 .meta b {
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: 26.4px;
   color: var(--gold-2);
 }
 
 .done {
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.12em;
   color: #9fc27f;
 }

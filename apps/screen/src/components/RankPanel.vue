@@ -88,7 +88,7 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
 .eyebrow {
   display: block;
   font-family: var(--sans);
-  font-size: 9px;
+  font-size: 10.8px;
   letter-spacing: 0.28em;
   color: var(--gold);
 }
@@ -96,14 +96,14 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
 .rank-head h2 {
   margin: 2px 0 0;
   font-family: var(--serif);
-  font-size: 26px;
+  font-size: 31.2px;
   letter-spacing: 0.1em;
   color: var(--paper);
 }
 
 .total {
   padding-bottom: 4px;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--muted);
   letter-spacing: 0.06em;
 }
@@ -131,7 +131,7 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
 
 .no {
   font-family: var(--serif);
-  font-size: 18px;
+  font-size: 21.6px;
   font-weight: 600;
   color: var(--muted);
   text-align: center;
@@ -140,7 +140,7 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
 
 .top-1 .no {
   color: #f2cf7e;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .top-2 .no {
@@ -160,7 +160,7 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
   border: 1px solid rgba(235, 203, 134, 0.55);
   color: #fdf3e2;
   font-family: var(--serif);
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 700;
 }
 
@@ -168,20 +168,20 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 18px;
   color: var(--paper);
 }
 
 .name em {
   font-style: normal;
   margin-left: 4px;
-  font-size: 9px;
+  font-size: 10.8px;
   color: var(--muted);
 }
 
 .pct {
   text-align: right;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--gold-2);
   font-variant-numeric: tabular-nums;
 }
@@ -196,13 +196,13 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
 
 .rank-empty span {
   font-family: var(--serif);
-  font-size: 24px;
+  font-size: 28.8px;
   letter-spacing: 0.1em;
   color: var(--gold-2);
 }
 
 .rank-empty small {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--muted);
 }
 
@@ -211,7 +211,7 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
   justify-content: space-between;
   padding-top: 12px;
   border-top: 1px solid rgba(201, 150, 60, 0.24);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   color: var(--muted);
 }
@@ -240,7 +240,7 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
 .rank-qr-copy b {
   display: block;
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 24px;
   letter-spacing: 0.08em;
   color: var(--red);
 }
@@ -248,7 +248,7 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
 .rank-qr-copy span {
   display: block;
   margin-top: 6px;
-  font-size: 11px;
+  font-size: 13.2px;
   line-height: 1.7;
   letter-spacing: 0.05em;
   color: #8a5a1e;
@@ -257,7 +257,7 @@ function medalOf(rank: number): 'gold' | 'silver' | 'bronze' {
 .rank-qr-fallback {
   width: 132px;
   flex: none;
-  font-size: 8px;
+  font-size: 9.6px;
   word-break: break-all;
   color: #8a5a1e;
 }

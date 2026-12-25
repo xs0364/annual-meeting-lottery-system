@@ -10,6 +10,19 @@ DB_PATH = DATA_DIR / "nianhui.db"
 
 def _lan_ip() -> str:
     """Pick the venue/office LAN address, skipping proxy TUN, WSL and VirtualBox host-only NICs."""
+    skip = ("127.", "169.254.", "198.18.", "198.19.", "192.168.56.")
+    # 优先用默认路由所在网卡的真实地址（切换 WiFi 后立即反映，不依赖主机名解析缓存）
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("8.8.8.8", 80))
+            ip = probe.getsockname()[0]
+        finally:
+            probe.close()
+        if ip and not ip.startswith(skip):
+            return ip
+    except OSError:
+        pass
     try:
         infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
         ips: list[str] = []
@@ -17,7 +30,6 @@ def _lan_ip() -> str:
             ip = info[4][0]
             if ip not in ips:
                 ips.append(ip)
-        skip = ("127.", "169.254.", "198.18.", "198.19.", "192.168.56.")
         usable = [ip for ip in ips if not ip.startswith(skip)]
         for prefix in ("192.168.", "10.", "172."):
             for ip in usable:
@@ -28,9 +40,17 @@ def _lan_ip() -> str:
     return "127.0.0.1"
 
 
+def h5_base_url() -> str:
+    """二维码/H5 地址每次实时计算，切换 WiFi 后刷新页面即可拿到新 IP，无需重启后端。"""
+    override = os.getenv("H5_BASE_URL")
+    if override:
+        return override
+    return f"http://{_lan_ip()}:{H5_PORT}"
+
+
 EVENT_CODE = os.getenv("EVENT_CODE", "NH2027")
-H5_PORT = int(os.getenv("H5_PORT", "5174"))
-H5_BASE_URL = os.getenv("H5_BASE_URL", f"http://{_lan_ip()}:{H5_PORT}")
+H5_PORT = int(os.getenv("H5_PORT", "15174"))
+H5_BASE_URL = h5_base_url()
 
 EVENT = {
     "code": EVENT_CODE,
@@ -81,6 +101,21 @@ LOTTERY_EXCLUDED = (
 )
 
 
+# 特等奖展示名补姓氏：抽奖短名只有 3 个字母时，可在特等奖环节补上姓氏拼音（按员工 ID 小写映射，
+# 例如 {"alex": "LI"} 显示为 "ALEX LI"），保证字母数 ≥ 4、四种揭晓特效全部出现。
+# 仅用于特等奖大屏揭晓、结算页和本人手机中奖页，不改签到名单、其他奖项或导出记录。
+SPECIAL_SURNAME_BY_EMPLOYEE: dict[str, str] = {}
+
+
+def special_display_name(employee_id: str, lottery: str) -> str:
+    """特等奖显示名：抽奖短名为 3 个字母时补上姓氏，如 ALEX -> ALEX LI；其他名字原样返回。"""
+    name = (lottery or "").strip()
+    if len(name) != 3:
+        return name
+    surname = SPECIAL_SURNAME_BY_EMPLOYEE.get((employee_id or "").strip().lower(), "")
+    return f"{name} {surname}" if surname else name
+
+
 def lottery_name(english_name: str) -> str:
     name = (english_name or "").strip()
     if name in LOTTERY_ALIASES:
@@ -95,7 +130,7 @@ PRIZES = [
         "count": 1,
         "method": "letters",
         "items": [
-            {"name": "大疆 Pocket 4", "qty": 1, "price": 2900},
+            {"name": "大疆 Pocket 4", "qty": 1, "price": 3071},
         ],
     },
     {
@@ -104,10 +139,10 @@ PRIZES = [
         "count": 4,
         "method": "connect",
         "items": [
-            {"name": "Apple Watch SE 3", "qty": 1, "price": 1700},
-            {"name": "美的扫地机器人", "qty": 1, "price": 1100},
-            {"name": "小米内衣洗衣机", "qty": 1, "price": 1200},
-            {"name": "马歇尔 WILLEN II 蓝牙音箱", "qty": 1, "price": 950},
+            {"name": "华为 WATCH GT 7", "qty": 1, "price": 1700},
+            {"name": "美的扫地机 MR10", "qty": 1, "price": 1100},
+            {"name": "小米内衣洗衣机", "qty": 1, "price": 1299},
+            {"name": "苹果 AirPods 5", "qty": 1, "price": 950},
         ],
     },
     {
@@ -116,7 +151,7 @@ PRIZES = [
         "count": 8,
         "method": "reels",
         "items": [
-            {"name": "富士 mini13 拍立得（套餐3）", "qty": 1, "price": 800},
+            {"name": "富士 mini13 拍立得", "qty": 1, "price": 800},
             {"name": "华为 WATCH FIT 5", "qty": 1, "price": 810},
             {"name": "小米智能除湿机", "qty": 2, "price": 690},
             {"name": "徕芬吹风机 Swift4", "qty": 2, "price": 580},
@@ -129,11 +164,11 @@ PRIZES = [
         "count": 22,
         "method": "race",
         "items": [
-            {"name": "Lululemon 健身包", "qty": 1, "price": 0, "sponsored": True},
-            {"name": "机械键盘 VGN V98PRO V4", "qty": 3, "price": 400},
+            {"name": "Lululemon 月牙斜挎包", "qty": 1, "price": 0, "sponsored": True},
+            {"name": "VGN V98PRO V4 机械键盘", "qty": 3, "price": 350},
             {"name": "米家制冰机", "qty": 3, "price": 380},
             {"name": "米家胶囊咖啡机", "qty": 3, "price": 410},
-            {"name": "图拉斯充电宝（小贝壳款）", "qty": 3, "price": 360},
+            {"name": "小米破壁机 S2", "qty": 3, "price": 360},
             {"name": "华为手环 11 PRO", "qty": 3, "price": 300},
             {"name": "徕芬扫振电动牙刷 SE", "qty": 3, "price": 230},
             {"name": "米家除螨仪 2", "qty": 3, "price": 190},
@@ -145,7 +180,7 @@ PRIZES = [
         "count": 0,  # 阳光普照：数量动态 = 尚未中奖的人数（见 lottery._lucky_effective_count）
         "method": "sunshine",
         "items": [
-            {"name": "便携小风扇", "qty": 35, "price": 70},
+            {"name": "羽博冰感手持制冷风扇", "qty": 31, "price": 70},
         ],
     },
 ]

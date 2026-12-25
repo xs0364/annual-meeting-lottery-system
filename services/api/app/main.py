@@ -22,8 +22,8 @@ from .config import (
     DEPTS,
     EVENT,
     EVENT_CODE,
-    H5_BASE_URL,
     PRIZES,
+    h5_base_url,
 )
 from .engine import RaceEngine
 from .hub import Hub
@@ -191,7 +191,7 @@ def config_payload(env: Optional[Environment] = None) -> dict:
     env = env or active_env()
     return {
         "event": env_event(env),
-        "h5Url": H5_BASE_URL,
+        "h5Url": h5_base_url(),
         "avatars": AVATARS,
         "depts": DEPTS,
         "stage": env.stage,
@@ -399,7 +399,7 @@ async def control_state():
             "mode": env.engine.mode,
             "systemMode": env.mode,
             "eventCode": env.event_code,
-            "h5Url": H5_BASE_URL,
+            "h5Url": h5_base_url(),
             "race": env.engine.snapshot(),
             "counts": {
                 "signin": len(participants),

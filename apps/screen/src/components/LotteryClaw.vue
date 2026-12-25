@@ -682,18 +682,18 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 .count b {
   font-family: var(--serif);
-  font-size: 64px;
+  font-size: 76.8px;
   line-height: 1;
 }
 
 .count span {
-  font-size: 16px;
+  font-size: 19.2px;
   color: var(--muted);
 }
 
 .side-hint {
   margin: 0;
-  font-size: 11px;
+  font-size: 13.2px;
   letter-spacing: 0.1em;
   color: var(--muted);
   text-align: center;
@@ -701,7 +701,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 .side-note {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
   color: rgba(196, 174, 145, 0.65);
   text-align: center;
   line-height: 1.6;
@@ -715,7 +715,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   background: radial-gradient(circle at 40% 32%, #d24b3f, #7c1512 70%);
   color: #fbf1dc;
   font-family: var(--serif);
-  font-size: 38px;
+  font-size: 45.6px;
   font-weight: 900;
   letter-spacing: 0.1em;
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4);
@@ -747,20 +747,20 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 .grabbed span {
   font-family: var(--mono, monospace);
-  font-size: 9px;
+  font-size: 10.8px;
   color: var(--muted);
 }
 
 .grabbed b {
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 19.2px;
   letter-spacing: 0.06em;
   color: var(--gold-2);
 }
 
 .empty {
   margin: 10px 0;
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--muted);
   text-align: center;
 }
@@ -771,7 +771,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 .eyebrow {
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.36em;
   color: var(--gold);
 }
@@ -779,7 +779,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 .final h2 {
   margin: 4px 0 22px;
   font-family: var(--serif);
-  font-size: 52px;
+  font-size: 62.4px;
   letter-spacing: 0.12em;
   color: #fbf1dc;
 }
@@ -799,7 +799,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 .final-card span {
   display: block;
   font-family: var(--mono, monospace);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -807,7 +807,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   display: block;
   margin-top: 2px;
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 33.6px;
   letter-spacing: 0.06em;
   color: var(--gold-2);
 }
