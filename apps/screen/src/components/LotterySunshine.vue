@@ -25,7 +25,7 @@ const LINES: Line[] = [
   { who: 'presenter', text: '恭喜二等奖、一等奖、三等奖、特等奖的所有得主！没中奖的同学也别灰心～' },
   {
     who: 'host',
-    text: '对！我们也同样给大家准备了一份精美礼物——天气这么热，我们送上便携小风扇！',
+    text: '对！我们也同样给大家准备了一份精美礼物——天气这么热，我们送上羽博冰感手持制冷风扇！',
   },
   { who: 'presenter', text: '祝大家羊年快乐，事业有成、步步高升！' },
   { who: 'host', text: '剩下的每一位小羊都有份，请看大屏阳光普照名单！' },
@@ -44,7 +44,7 @@ let emitted = false
 const timers: number[] = []
 
 const total = computed(() => props.winners.length || props.prizeCount)
-const prizeName = computed(() => props.winners[0]?.item || '便携小风扇')
+const prizeName = computed(() => props.winners[0]?.item || '羽博冰感手持制冷风扇')
 
 function avatarOf(key: string): Avatar | undefined {
   return props.avatars.find((a) => a.key === key)

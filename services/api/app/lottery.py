@@ -13,9 +13,9 @@ PRIZE_MAP = {p["key"]: p for p in PRIZES}
 # 一等奖奖品附属标题（手机端中奖全屏页一并展示）
 FIRST_PRIZE_SUBS = {
     "小米内衣洗衣机": "永不甩柜 · 只甩干不甩柜",
-    "美的扫地机器人": "永不查验 · 扫得干净查无可查",
-    "马歇尔 WILLEN II 蓝牙音箱": "利润拉满 · 音量拉满利润拉满",
-    "Apple Watch SE 3": "回款神速 · 抬腕即付回款神速",
+    "美的扫地机 MR10": "永不查验 · 扫得干净查无可查",
+    "苹果 AirPods 5": "利润拉满 · 音量拉满利润拉满",
+    "华为 WATCH GT 7": "回款神速 · 抬腕即付回款神速",
 }
 
 
@@ -422,12 +422,12 @@ class LotteryService:
         self.charge["open"] = False
 
         if prize_key == "lucky":
-            # 幸运奖 · 阳光普照：尚未中奖的人人一份便携小风扇，不再抽签
+            # 幸运奖 · 阳光普照：尚未中奖的人人一份羽博冰感手持制冷风扇，不再抽签
             rng.shuffle(pool)
             self.pool = pool
             self.winners = list(pool)
             for w in self.winners:
-                w["item"] = "便携小风扇"
+                w["item"] = "羽博冰感手持制冷风扇"
             if self.winners:
                 db.add_lottery_winners(self.event_code, "lucky", self.winners)
         elif prize_key == "second":

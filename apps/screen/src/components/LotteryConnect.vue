@@ -38,9 +38,9 @@ const stageEl = ref<HTMLElement | null>(null)
 // 一等奖奖品卡附属标题（按奖品名固定）
 const PRIZE_SUBS: Record<string, { title: string; line: string }> = {
   '小米内衣洗衣机': { title: '永不甩柜', line: '只甩干 · 不甩柜' },
-  '美的扫地机器人': { title: '永不查验', line: '扫得干净 · 查无可查' },
-  '马歇尔 WILLEN II 蓝牙音箱': { title: '利润拉满', line: '音量拉满 · 利润拉满' },
-  'Apple Watch SE 3': { title: '回款神速', line: '抬腕即付 · 回款神速' },
+  '美的扫地机 MR10': { title: '永不查验', line: '扫得干净 · 查无可查' },
+  '苹果 AirPods 5': { title: '利润拉满', line: '音量拉满 · 利润拉满' },
+  '华为 WATCH GT 7': { title: '回款神速', line: '抬腕即付 · 回款神速' },
 }
 function subOf(item: string) {
   return PRIZE_SUBS[item] || null

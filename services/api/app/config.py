@@ -130,7 +130,7 @@ PRIZES = [
         "count": 1,
         "method": "letters",
         "items": [
-            {"name": "大疆 Pocket 4", "qty": 1, "price": 2900},
+            {"name": "大疆 Pocket 4", "qty": 1, "price": 3071},
         ],
     },
     {
@@ -139,10 +139,10 @@ PRIZES = [
         "count": 4,
         "method": "connect",
         "items": [
-            {"name": "Apple Watch SE 3", "qty": 1, "price": 1700},
-            {"name": "美的扫地机器人", "qty": 1, "price": 1100},
-            {"name": "小米内衣洗衣机", "qty": 1, "price": 1200},
-            {"name": "马歇尔 WILLEN II 蓝牙音箱", "qty": 1, "price": 950},
+            {"name": "华为 WATCH GT 7", "qty": 1, "price": 1700},
+            {"name": "美的扫地机 MR10", "qty": 1, "price": 1100},
+            {"name": "小米内衣洗衣机", "qty": 1, "price": 1299},
+            {"name": "苹果 AirPods 5", "qty": 1, "price": 950},
         ],
     },
     {
@@ -151,7 +151,7 @@ PRIZES = [
         "count": 8,
         "method": "reels",
         "items": [
-            {"name": "富士 mini13 拍立得（套餐3）", "qty": 1, "price": 800},
+            {"name": "富士 mini13 拍立得", "qty": 1, "price": 800},
             {"name": "华为 WATCH FIT 5", "qty": 1, "price": 810},
             {"name": "小米智能除湿机", "qty": 2, "price": 690},
             {"name": "徕芬吹风机 Swift4", "qty": 2, "price": 580},
@@ -164,11 +164,11 @@ PRIZES = [
         "count": 22,
         "method": "race",
         "items": [
-            {"name": "Lululemon 健身包", "qty": 1, "price": 0, "sponsored": True},
-            {"name": "机械键盘 VGN V98PRO V4", "qty": 3, "price": 400},
+            {"name": "Lululemon 月牙斜挎包", "qty": 1, "price": 0, "sponsored": True},
+            {"name": "VGN V98PRO V4 机械键盘", "qty": 3, "price": 350},
             {"name": "米家制冰机", "qty": 3, "price": 380},
             {"name": "米家胶囊咖啡机", "qty": 3, "price": 410},
-            {"name": "图拉斯充电宝（小贝壳款）", "qty": 3, "price": 360},
+            {"name": "小米破壁机 S2", "qty": 3, "price": 360},
             {"name": "华为手环 11 PRO", "qty": 3, "price": 300},
             {"name": "徕芬扫振电动牙刷 SE", "qty": 3, "price": 230},
             {"name": "米家除螨仪 2", "qty": 3, "price": 190},
@@ -180,7 +180,7 @@ PRIZES = [
         "count": 0,  # 阳光普照：数量动态 = 尚未中奖的人数（见 lottery._lucky_effective_count）
         "method": "sunshine",
         "items": [
-            {"name": "便携小风扇", "qty": 35, "price": 70},
+            {"name": "羽博冰感手持制冷风扇", "qty": 31, "price": 70},
         ],
     },
 ]
